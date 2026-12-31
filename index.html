@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>COLOMBIA WARFARE 1.1.22 · ILLEGAL ARMED GROUPS</title>
+  <title>COLOMBIA WARFARE 1.1.23 · ILLEGAL ARMED GROUPS</title>
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="manifest" href="manifest.json">
@@ -44,6 +44,7 @@
     <div class="panel activation-card">
       <h2 id="activation-title">Activa tu dispositivo</h2>
       <p id="install-notice"><strong>Descarga la aplicación y ábrela desde su ícono en tu celular.</strong> Pulsa «Solicitar activación» y luego «Comprar por WhatsApp» para enviar tu código.</p>
+      <button type="button" class="primary" data-install hidden>Descargar aplicación</button>
       <div id="privacy-choice">
         <p>¿Autorizas a Edixon Fernando Gómez Carlosama a usar tu código de activación e identificador de instalación para gestionar y comprobar tu licencia?</p>
         <p>Al aceptar, el juego los enviará a Google Apps Script y repetirá la consulta al abrir el juego y en el menú. Al registrarte se guardan el código, una huella del identificador, el estado y las fechas en Google Sheets.</p>
@@ -66,13 +67,18 @@
       <a id="buy-whatsapp" href="https://wa.me/573122284474" target="_blank" rel="noopener noreferrer">Comprar por WhatsApp</a>
       <p>Por solo $2.000 lo compras para siempre.</p>
       </div>
-      <button type="button" class="primary" data-install hidden>Instalar Colombia Warfare</button>
       <footer class="legal-footer">
         <a href="./privacidad.html" target="_blank" rel="noopener">Política de privacidad y avisos legales</a>
-        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.22 · © 2026 Todos los derechos reservados.</p>
+        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.23 · © 2026 Todos los derechos reservados.</p>
       </footer>
     </div>
   </div>
+  <dialog id="install-help" aria-labelledby="install-title">
+    <h2 id="install-title">Instalar Colombia Warfare</h2>
+    <p id="install-tip"></p>
+    <p>Si ya instalaste el juego, ábrelo desde su ícono.</p>
+    <form method="dialog"><button class="primary">Cerrar</button></form>
+  </dialog>
   <dialog id="privacy-dialog" aria-label="Política de privacidad">
     <form method="dialog"><button id="privacy-revoke" type="button" hidden>Retirar autorización</button><button type="submit">Cerrar</button></form>
     <iframe title="Política de privacidad y avisos legales"></iframe>
@@ -236,10 +242,10 @@
       </div>
       <p id="secure-warning" class="warning hidden">Abre la app por HTTPS o localhost para usar cámara, sensores y PWA.</p>
       <p id="startup-error" class="warning hidden" role="alert">No se pudo iniciar el juego. Comprobando actualizaciones… <button id="startup-retry" type="button">Reintentar</button></p>
-      <button type="button" class="primary" data-install hidden>Instalar Colombia Warfare</button>
+      <button type="button" class="primary" data-install hidden>Descargar aplicación</button>
       <footer class="legal-footer">
         <a href="./privacidad.html" target="_blank" rel="noopener">Política de privacidad y avisos legales</a>
-        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.22 · © 2026 Todos los derechos reservados.</p>
+        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.23 · © 2026 Todos los derechos reservados.</p>
       </footer>
     </section>
   </main>
@@ -481,22 +487,39 @@
   <script>
     (()=>{
       const buttons=document.querySelectorAll('[data-install]');
-      let pending;
-      function clearInstall(){
-        pending=null;
-        buttons.forEach(button=>button.hidden=true);
+      const help=document.getElementById('install-help');
+      let pending=null;
+      let installed=!!window.ReactNativeWebView||navigator.standalone===true||
+        matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+      function refresh(){
+        buttons.forEach(button=>button.hidden=installed);
       }
+      function instructions(){
+        const apple=/iPhone|iPad|iPod/.test(navigator.userAgent);
+        document.getElementById('install-tip').textContent=!window.isSecureContext
+          ?'Abre el juego por HTTPS. Si usas Live Server en esta PC, abre la dirección local con 127.0.0.1 o localhost.'
+          :apple?'En Safari, pulsa Compartir y selecciona Añadir a pantalla de inicio.'
+          :'La instalación directa no está disponible ahora. Abre esta página en Chrome o Edge y busca la opción de instalar en la barra de direcciones o en el menú del navegador.';
+        help.showModal();
+      }
+      refresh();
       window.addEventListener('beforeinstallprompt',event=>{
         event.preventDefault();
         pending=event;
-        buttons.forEach(button=>button.hidden=false);
+        if(help.open)help.close();
       });
-      window.addEventListener('appinstalled',clearInstall);
+      window.addEventListener('appinstalled',()=>{
+        installed=true;
+        pending=null;
+        refresh();
+        if(help.open)help.close();
+      });
       buttons.forEach(button=>button.onclick=async()=>{
-        if(!pending)return;
+        if(installed)return;
+        if(!pending)return instructions();
         const request=pending;
-        clearInstall();
-        try{await request.prompt()}catch{alert('Abre el menú del navegador y elige Añadir a pantalla de inicio.')}
+        pending=null;
+        try{await request.prompt()}catch{if(!installed)instructions()}
       });
     })();
   </script>
