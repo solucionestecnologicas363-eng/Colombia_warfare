@@ -13,8 +13,8 @@ function drawCrop(bitmap,crop){
   context.drawImage(bitmap,bitmap.width*crop.x,bitmap.height*crop.y,sourceWidth,sourceHeight,0,0,width,height);
 }
 
-function analyze(bitmap,crop){
-  drawCrop(bitmap,crop);
+function analyze(bitmap,crop,source=crop){
+  drawCrop(bitmap,source);
   let analysis;
   segmenter.segment(frame,result=>{
     const masks=result.confidenceMasks;
@@ -60,9 +60,11 @@ function detect(bitmap,visible,zone,shot,burst){
   processingSize=shot?640:480;
   const started=performance.now();
   const base=zone?centeredCrop(1,1):visible;
+  // En ráfaga la captura ya viene recortada. La máscara conserva coordenadas de cámara.
+  if(burst)return analyze(bitmap,visible,centeredCrop(1,1));
   const primary=analyze(bitmap,base);
   const valid=result=>zone?shotgunCoverage(result.mask,zone)>0:result.hit;
-  if(burst||valid(primary))return primary;
+  if(valid(primary))return primary;
   let best=primary;
 
   // Analyze a smaller native-resolution region around the crosshair when the
@@ -73,6 +75,15 @@ function detect(bitmap,visible,zone,shot,burst){
     const detail=analyze(bitmap,centeredCrop(width,height));
     if(detail.areaFraction>=.0015&&valid(detail))return detail;
     if(detail.confidence>best.confidence+.08&&detail.areaFraction>=.0015)best=detail;
+  }
+  // Segunda escala para siluetas lejanas. Conservar toda la zona de la escopeta.
+  if(shot&&performance.now()-started<300){
+    const farWidth=Math.max(.22,zone?zone.radiusX*2.4:0,128/bitmap.width);
+    const farHeight=Math.max(.22,zone?zone.radiusY*2.4:0,112/bitmap.height);
+    if(farWidth<width*.9&&farHeight<height*.9){
+      const far=analyze(bitmap,centeredCrop(farWidth,farHeight));
+      if(far.areaFraction>=.0015&&valid(far))return far;
+    }
   }
   // The existing person detector provides a better crop for distant or
   // partially visible people. Its bounding box alone never counts as a hit.

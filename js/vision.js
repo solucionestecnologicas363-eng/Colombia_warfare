@@ -3,7 +3,18 @@ import {shotgunCoverage,visibleCameraCrop} from './shot-zone.js';
 
 let worker=null,loading=null,ready=false,busy=false,latest=null,capturedAt=0,generation=0,nextRun=0;
 const shots=new Map();
-let shotSequence=0;
+let shotSequence=0,burstScale=0,lastBurst=0,lastBurstResult=0;
+const burstScales=[.42,.22,1];
+
+// Recortar antes de reducir conserva el detalle del centro sin ampliar el búfer.
+function burstCrop(video,visible,now){
+  if(now-lastBurst>500)burstScale=0;
+  lastBurst=now;
+  const factor=burstScales[burstScale];
+  const width=Math.min(visible.width,Math.max(factor,160/video.videoWidth));
+  const height=Math.min(visible.height,Math.max(factor,128/video.videoHeight));
+  return {x:(1-width)/2,y:(1-height)/2,width,height};
+}
 const shotFrame=document.createElement('canvas');
 const shotContext=shotFrame.getContext('2d');
 const trackingFrame=document.createElement('canvas');
@@ -35,6 +46,11 @@ export function loadVision(){
           if(data.shotId){
             const shot=shots.get(data.shotId);
             if(shot){
+              // Mantener el encuadre que funcionó, nunca el impacto anterior.
+              if(shot.burst&&data.shotId>lastBurstResult&&data.generation===generation){
+                lastBurstResult=data.shotId;
+                burstScale=data.hit?shot.scale:(shot.scale+1)%burstScales.length;
+              }
               finishShot(data.shotId,data.generation===generation?targetFromMask(data,shot.players,shot.zone):null);
             }
           }else{busy=false;nextRun=performance.now()+50}
@@ -48,17 +64,19 @@ export function loadVision(){
 }
 
 export function resetVision(){
-  generation++;latest=null;capturedAt=0;nextRun=0;cancelShots();
+  burstScale=0;lastBurst=0;generation++;latest=null;capturedAt=0;nextRun=0;cancelShots();
 }
 
 // Keep the entire source in normalized coordinates for zoom and shotgun spread.
 // Some cameras return a larger stream than requested.
-function snapshot(video,canvas,context,limit){
-  const scale=Math.min(1,limit/Math.max(video.videoWidth,video.videoHeight));
-  const width=Math.max(1,Math.round(video.videoWidth*scale));
-  const height=Math.max(1,Math.round(video.videoHeight*scale));
+function snapshot(video,canvas,context,limit,crop=null){
+  const sourceWidth=video.videoWidth*(crop?.width??1),sourceHeight=video.videoHeight*(crop?.height??1);
+  const scale=Math.min(1,limit/Math.max(sourceWidth,sourceHeight));
+  const width=Math.max(1,Math.round(sourceWidth*scale));
+  const height=Math.max(1,Math.round(sourceHeight*scale));
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
-  context.drawImage(video,0,0,width,height);
+  context.drawImage(video,(video.videoWidth-sourceWidth)/2,(video.videoHeight-sourceHeight)/2,
+    sourceWidth,sourceHeight,0,0,width,height);
   return createImageBitmap(canvas);
 }
 
@@ -107,10 +125,11 @@ export function findTarget(video,players,zone=null,burst=false){
   // Una captura en proceso y como máximo una en espera. Nunca reutilizar un impacto.
   if(!ready||shots.size>=(burst?2:1)||video.readyState<2||!video.videoWidth)return Promise.resolve(null);
   return new Promise(resolve=>{
-    const id=++shotSequence,frameGeneration=generation,now=performance.now(),crop=visibleCameraCrop(video);
-    shots.set(id,{resolve,players,zone,timer:setTimeout(()=>finishShot(id,null),1500)});
+    const id=++shotSequence,frameGeneration=generation,now=performance.now(),visible=visibleCameraCrop(video);
+    const crop=burst?burstCrop(video,visible,now):visible;
+    shots.set(id,{resolve,players,zone,burst,scale:burstScale,timer:setTimeout(()=>finishShot(id,null),1500)});
     let capture;
-    try{capture=snapshot(video,shotFrame,shotContext,burst?480:mobileRuntime?graphics.cameraWidth:Infinity)}
+    try{capture=snapshot(video,shotFrame,shotContext,burst?480:mobileRuntime?graphics.cameraWidth:Infinity,burst?crop:null)}
     catch{finishShot(id,null);return}
     capture.then(bitmap=>{
       if(!shots.has(id)||generation!==frameGeneration||!worker){bitmap.close();return}

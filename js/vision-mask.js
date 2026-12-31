@@ -12,7 +12,11 @@ function sample(pixels,width,height,x,y){
 // Retain pixels supported by nearby foreground. This removes isolated specks
 // without dilating the outline or painting background into the silhouette.
 export function cleanPersonMask(probabilities,width,height){
-  const raw=Uint8Array.from(probabilities,value=>Math.round(clamp(Number.isFinite(value)?value:0,0,1)*255));
+  const raw=new Uint8Array(probabilities.length);
+  for(let i=0;i<raw.length;i++){
+    const value=probabilities[i];
+    raw[i]=Number.isFinite(value)?Math.round(clamp(value,0,1)*255):0;
+  }
   const pixels=new Uint8Array(raw.length);
   let area=0;
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
