@@ -1,11 +1,11 @@
 {
   "name": "COLOMBIA WARFARE",
-  "version": "1.1.18",
+  "version": "1.1.19",
   "short_name": "COLOMBIA WARFARE",
   "description": "Shooter AR multijugador P2P para Android",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "orientation": "landscape",
   "background_color": "#090909",
   "theme_color": "#090909",

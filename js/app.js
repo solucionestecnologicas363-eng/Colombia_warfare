@@ -10,7 +10,7 @@ import {stickVector} from './controls.js';
 import {HudEditor,restoreSettings,saveSettings} from './hud-editor.js';
 import qrcode from '../vendor/qrcode.mjs';
 
-const mobileDisplay=matchMedia('(pointer: coarse), (display-mode: standalone)').matches||!!window.ReactNativeWebView;
+const mobileDisplay=matchMedia('(pointer: coarse), (display-mode: standalone), (display-mode: fullscreen)').matches||!!window.ReactNativeWebView;
 if(mobileDisplay){
   let frame,lastWidth=0,lastHeight=0;
   function refreshDisplay(){

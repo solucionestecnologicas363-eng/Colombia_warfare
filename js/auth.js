@@ -91,8 +91,11 @@ async function check(){
   finally{if(current===session)checking=false}
 }
 const standalone=matchMedia('(display-mode: standalone)');
+// Solo cuenta el modo de arranque, no una pestaña ampliada durante la sesión.
+const launchedFullscreen=matchMedia('(display-mode: fullscreen)').matches&&
+  !document.fullscreenElement&&!document.webkitFullscreenElement;
 function inInstalledApp(){
-  return standalone.matches||navigator.standalone===true;
+  return launchedFullscreen||standalone.matches||navigator.standalone===true;
 }
 function updateRegistration(){
   const installed=inInstalledApp();
