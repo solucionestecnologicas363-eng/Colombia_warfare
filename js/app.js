@@ -10,8 +10,7 @@ import {stickVector} from './controls.js';
 import {HudEditor,restoreSettings,saveSettings} from './hud-editor.js';
 import qrcode from '../vendor/qrcode.mjs';
 
-// Android puede terminar de ocultar las barras después de devolver el foco.
-const mobileDisplay=matchMedia('(pointer: coarse), (display-mode: standalone), (display-mode: fullscreen)').matches||!!window.ReactNativeWebView;
+const mobileDisplay=matchMedia('(pointer: coarse), (display-mode: standalone)').matches||!!window.ReactNativeWebView;
 if(mobileDisplay){
   let frame,lastWidth=0,lastHeight=0;
   function refreshDisplay(){
@@ -38,12 +37,9 @@ if(mobileDisplay){
   function resumeDisplay(){
     if(document.hidden)return;
     keepScreenAwake();
-    if(!window.ReactNativeWebView&&screen.orientation?.lock){
-      try{screen.orientation.lock('landscape').catch(()=>{})}catch{}
-    }
     refreshDisplay();
   }
-  for(const type of ['fullscreenchange','webkitfullscreenchange','visibilitychange'])document.addEventListener(type,resumeDisplay);
+  document.addEventListener('visibilitychange',resumeDisplay);
   for(const type of ['focus','pageshow','orientationchange'])window.addEventListener(type,resumeDisplay);
   window.visualViewport?.addEventListener('resize',refreshDisplay);
   resumeDisplay();

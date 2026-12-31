@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#090909">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>COLOMBIA WARFARE 1.1.6 · ILLEGAL ARMED GROUPS</title>
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>COLOMBIA WARFARE 1.1.7 · ILLEGAL ARMED GROUPS</title>
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="manifest" href="manifest.json">
@@ -23,23 +23,6 @@
   </button>
   <script>
     (function(){
-      const root=document.documentElement;
-      const request=root.requestFullscreen||root.webkitRequestFullscreen;
-      if(request&&matchMedia('(pointer: coarse), (display-mode: standalone), (display-mode: fullscreen)').matches){
-        let requesting=false;
-        async function restoreFullscreen(event){
-          if(event.target?.closest?.('[data-install]'))return;
-          if(requesting||document.hidden||document.fullscreenElement||document.webkitFullscreenElement)return;
-          if(navigator.userActivation?.isActive===false)return;
-          requesting=true;
-          try{await request.call(root,{navigationUI:'hide'})}
-          catch{} // El navegador puede exigir un nuevo toque después de cerrar la barra.
-          finally{requesting=false}
-        }
-        // Los controles táctiles pueden cancelar el evento click.
-        for(const type of ['pointerup','click'])document.addEventListener(type,restoreFullscreen,true);
-
-      }
       const intro=document.getElementById('game-intro');
       if(window.ReactNativeWebView||matchMedia('(prefers-reduced-motion: reduce)').matches){
         intro.remove();return;
@@ -83,7 +66,7 @@
       <button type="button" class="primary" data-install hidden>Instalar Colombia Warfare</button>
       <footer class="legal-footer">
         <a href="./privacidad.html" target="_blank" rel="noopener">Política de privacidad y avisos legales</a>
-        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.6 · © 2026 Todos los derechos reservados.</p>
+        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.7 · © 2026 Todos los derechos reservados.</p>
       </footer>
     </div>
   </div>
@@ -253,7 +236,7 @@
       <button type="button" class="primary" data-install hidden>Instalar Colombia Warfare</button>
       <footer class="legal-footer">
         <a href="./privacidad.html" target="_blank" rel="noopener">Política de privacidad y avisos legales</a>
-        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.6 · © 2026 Todos los derechos reservados.</p>
+        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.7 · © 2026 Todos los derechos reservados.</p>
       </footer>
     </section>
   </main>
