@@ -109,10 +109,7 @@
 #weapon-view:not(.weapon-reloading) #weapon-image:not(.weapon-recoil){animation:weaponIdle 4.8s ease-in-out infinite}
 @keyframes weaponIdle{0%,100%{transform:translate3d(0,0,0) rotate(0)}50%{transform:translate3d(1.5%,1%,0) rotate(.8deg)}}
 #game.aiming #weapon-view:not(.weapon-reloading) #weapon-image:not(.weapon-recoil){animation:none}
-#optic-fallback{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:clamp(76px,19vh,150px);aspect-ratio:1.22;border:clamp(8px,1.5vh,14px) solid #303840;border-radius:15px 15px 8px 8px;background:#79d6d51c;box-shadow:inset 0 0 0 2px #65717b,0 3px 0 2px #101923;pointer-events:none}
-#optic-fallback i{position:absolute;left:18%;right:18%;top:100%;height:40%;background:linear-gradient(#303840,#111820)}
-#game.aiming[data-weapon="smg"]:not(.has-3d) #optic-fallback{display:block}
-#game.aiming[data-weapon="smg"]:not(.has-3d) #weapon-view{transform:translateX(-50%) translateY(8%) scale(1.1)}
+
 #game.aiming[data-weapon="smg"] .crosshair{width:12px;height:12px}
 #game.aiming[data-weapon="smg"] .crosshair span{display:none}
 .crosshair:is([data-weapon="smg"],[data-weapon="revolver"]) span:nth-child(-n+2){width:8px;transform:translateY(-50%)}
@@ -639,3 +636,18 @@ summary.pad-focused{outline:2px solid var(--cyan);outline-offset:-3px;border-rad
 #wifi-shared{color:#bdd0c2;font-size:.9rem}
 #wifi-dialog div{display:flex;gap:10px;flex-wrap:wrap}
 #wifi-dialog button{flex:1;min-height:44px;padding:0 10px;font-size:.8rem}
+
+/* Vista en primera persona cuando WebGL no está disponible. */
+#game:not(.has-3d) #weapon-view {
+  width:min(78vw,52vh);
+  height:min(78vw,52vh);
+  transform:translateX(-23%);
+}
+#game.aiming:not(.has-3d) #weapon-view {
+  transform:translateX(-50%) scale(.95);
+}
+#game.aiming[data-weapon="smg"]:not(.has-3d) #weapon-view {
+  width:62.7vh;
+  height:62.7vh;
+  transform:translateX(-55.625%);
+}

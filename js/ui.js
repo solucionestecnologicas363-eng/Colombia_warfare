@@ -17,7 +17,7 @@ export class UI{
   }
   async startModel(){
     if(this.model){this.model.start();return}
-    if(this.modelLoading)return;
+    if(this.modelLoading||this.contextLost)return;
     const game=document.querySelector('#game'),canvas=document.querySelector('#weapon-3d');
     this.modelLoading=(async()=>{
       try{
@@ -25,14 +25,21 @@ export class UI{
         const model=new ViewModel(canvas);
         canvas.addEventListener('webglcontextlost',event=>{
           event.preventDefault();model.stop();game.classList.remove('has-3d');
-          this.model=null;
-        },{once:true});
+          this.contextLost=true;this.model=null;
+          canvas.addEventListener('webglcontextrestored',()=>{
+            this.contextLost=false;this.model=model;
+            model.select(this.activeWeapon);model.aim(this.aimed);model.setAura(this.auraKind);
+            game.classList.add('has-3d');
+            if(this.currentScreen==='game')model.start();
+          },{once:true});
+        });
         this.model=model;model.select(this.activeWeapon);model.aim(this.aimed);model.movement(this.motion.x,this.motion.y,this.motion.sprint);model.setAura(this.auraKind);
         game.classList.add('has-3d');
         if(this.currentScreen==='game')model.start();
       }catch(e){console.warn('Visor 3D no disponible:',e)}
     })();
     await this.modelLoading;
+    this.modelLoading=null;
   }
   toast(text){const el=document.querySelector('#toast');el.textContent=text;el.classList.add('show');clearTimeout(this.toastTimer);this.toastTimer=setTimeout(()=>el.classList.remove('show'),1700)}
   setAura(kind){
@@ -72,7 +79,7 @@ export class UI{
     document.querySelector('#game').dataset.weapon=active;
     this.model?.select(active);
     view.dataset.weapon=active;
-    image.src='./weapons/'+active+'-side.webp';
+    image.src='./weapons/'+active+'-fps.svg';
     document.querySelector('#crosshair').style.setProperty('--reticle-size',defs[active].reticle+'px');
     document.querySelector('#crosshair').dataset.weapon=active;
     bar.replaceChildren(...Object.entries(defs).map(([id,w])=>{

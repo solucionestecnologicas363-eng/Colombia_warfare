@@ -59,5 +59,5 @@ export class PeerNetwork extends EventTarget{
   }
   send(data,reliable=false){const ch=reliable?this.reliable:this.fast;if(ch?.readyState==='open')try{ch.send(JSON.stringify(data));return true}catch{}return false}
   emit(type,detail){this.dispatchEvent(new CustomEvent(type,{detail}))}
-  close(){this.fast?.close();this.reliable?.close();this.pc?.close()}
+  close(){clearInterval(this.heartbeatTimer);this.send({type:'bye'},true);this.fast?.close();this.reliable?.close();this.pc?.close()}
 }

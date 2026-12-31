@@ -164,8 +164,19 @@ if(!isSecureContext)$('#secure-warning').classList.remove('hidden');
 function savePrefs(){saveSettings('ghostline:prefs',{name:state.name,weapon:state.weapon,volume:volumeSetting,music:musicSetting,sensitivity:sensitivitySetting,scopeSensitivity:scopeSensitivitySetting,fireLookMode,fireSensitivity:fireSensitivitySetting,moveSensitivity:moveSensitivitySetting,fireDeadzone:fireDeadzoneSetting,duelSkin:fighter.id,quality,fps:fpsEnabled})}
 function setP2P(text){$('#p2p-status').textContent=text}
 function wireNetwork(n){
-  n.addEventListener('state',e=>{if(n!==net&&!connections.includes(n))return;const s=e.detail;setP2P(labelState(s));if(s==='connected'){clearTimeout(n.leaveTimer);peerConnected(n)}else if(s==='disconnected'){clearTimeout(n.leaveTimer);n.leaveTimer=setTimeout(()=>peerLeft(n),4000)}else if(['closed','failed'].includes(s))peerLeft(n)});
-  n.addEventListener('message',e=>{if(n===net||connections.includes(n))onMessage(e.detail,n)});
+  n.addEventListener('state',e=>{if(n!==net&&!connections.includes(n))return;const s=e.detail;setP2P(labelState(s));if(s==='connected'){clearTimeout(n.leaveTimer);if(!n.joined){n.joined=true;peerConnected(n)}}else if(s==='disconnected'){clearTimeout(n.leaveTimer);n.leaveTimer=setTimeout(()=>peerLeft(n),4000)}else if(['closed','failed'].includes(s))peerLeft(n)});
+  n.addEventListener('message',e=>{if(n!==net&&!connections.includes(n))return;
+    const message=e.detail;
+    n.lastReceived=performance.now();
+    if(message?.type==='bye')return peerLeft(n);
+    if(message?.type==='heartbeat')return;
+    if(message?.type==='hello'&&message.heartbeat===true&&!n.heartbeatTimer){
+      n.heartbeatTimer=setInterval(()=>{
+        if(performance.now()-n.lastReceived>12000)return peerLeft(n);
+        n.send({type:'heartbeat'},true);
+      },2000);
+    }
+    onMessage(message,n)});
 }
 function labelState(s){return({new:'Preparando…',connecting:'Conectando directamente…',connected:'Conectado',disconnected:'Par desconectado',failed:'No se pudo conectar'}[s]||s)}
 function showQR(code){
@@ -219,7 +230,7 @@ function setGameMode(mode){
   $('#network-mode-label').textContent=gameMode==='zombies'?'Zombis cooperativo · Wi-Fi local':gameMode==='coop'?'Hordas cooperativas · Wi-Fi local':gameMode==='virtual'?'Mapa virtual · Wi-Fi local':'Red Wi-Fi local';
 }
 function playerHello(){
-  return {type:'hello',id:state.id,name:state.name,health:state.health};
+  return {type:'hello',heartbeat:true,id:state.id,name:state.name,health:state.health};
 }
 function peerConnected(n){
   if(role==='host'&&!connections.includes(n))connections.push(n);
@@ -230,8 +241,18 @@ function peerConnected(n){
 }
 function peerLeft(n){
   if(n!==net&&!connections.includes(n))return;
+  if(net===n)net=null;
   const i=connections.indexOf(n);if(i>=0)connections.splice(i,1);
+  clearTimeout(n.leaveTimer);
+  n.close();
   if(n.remoteId)remotes.delete(n.remoteId);
+  if(started&&gameMode==='ar'){
+    leaveRound();
+    $('#back-btn').click();
+    showMode(null);
+    showPlayStatus($('#mode-home .subtitle'),'El rival se desconectó. Partida finalizada.');
+    return;
+  }
   if(preparation)cancelPreparation('El rival se desconectó');
   if(started&&!matchOver&&isCoop())showGameOver(null);
   else if(started&&!matchOver&&role==='host')checkWinner();
@@ -792,7 +813,10 @@ const stopFire=()=>{
 for(const event of ['pointerup','pointercancel','lostpointercapture'])fireButton.addEventListener(event,e=>{if(e.pointerId===firePointer)stopFire()});
 addEventListener('blur',stopFire);
 for(const event of ['pointerup','pointercancel'])addEventListener(event,e=>{if(e.pointerId===firePointer)stopFire()},true);
-addEventListener('pagehide',stopFire);
+addEventListener('pagehide',()=>{
+  stopFire();
+  send({type:'bye'},true);
+});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopFire()});
 
 function selectWeapon(id,initial=false){

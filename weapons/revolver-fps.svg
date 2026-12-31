@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+ <defs>
+ <linearGradient id="metal" x2="0" y2="1"><stop stop-color="#7c8996"/><stop offset=".19" stop-color="#465466"/><stop offset=".25" stop-color="#293344"/><stop offset="1" stop-color="#090e16"/></linearGradient>
+ <linearGradient id="edge"><stop stop-color="#121a24"/><stop offset=".4" stop-color="#354253"/><stop offset="1" stop-color="#090c11"/></linearGradient>
+ </defs>
+ <g stroke="#101620" stroke-width="3" stroke-linejoin="round">
+ <path d="M166 400l21-100 89-18 83 118" fill="#252b34"/>
+ 
+ <g transform="translate(48 42) scale(.76)">
+ <path d="M84 101v-20h16v20" fill="#151d28"/>
+ <path d="M68 104l60-5 254 165-9 120H247L68 162Z" fill="url(#metal)"/>
+ <path d="M68 104l60-5 254 165-126 8Z" fill="#49596a"/>
+ <path d="M82 105l36-2 184 132-73 1Z" fill="url(#metal)"/>
+ <ellipse cx="231" cy="230" rx="95" ry="85" fill="url(#metal)"/><path d="M205 185v-53h26v21h16v-21h26v53" fill="#131a24"/>
+ <rect x="247" y="263" width="136" height="153" rx="25" fill="url(#edge)"/>
+ <rect x="262" y="276" width="110" height="142" rx="15" fill="#090f18" stroke="#485462"/>
+ </g></g></svg>
