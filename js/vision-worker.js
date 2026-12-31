@@ -68,18 +68,18 @@ function personCrop(bitmap,base,zone){
   return width*height<base.width*base.height*.92?{x,y,width,height}:null;
 }
 
-function detect(bitmap,visible,zone,shot,burst){
+function detect(bitmap,visible,zone,shot,burst,scoped=false){
   const slow=speed==='slow',fast=speed==='fast';
   processingSize=slow?384:shot?640:480;
   const started=performance.now();
   const base=zone?centeredCrop(1,1):visible;
   const valid=result=>zone?shotgunCoverage(result.mask,zone)>0:result.hit;
   // En ráfaga el fotograma ya está recortado. Mantener coordenadas de cámara.
-  if(burst){
+  if(burst||scoped){
     const primary=analyze(bitmap,visible,centeredCrop(1,1));
     const elapsed=performance.now()-started;
     measurePass(elapsed);
-    if(primary.hit||!fast||elapsed>30||bitmap.width<256||bitmap.height<160)return primary;
+    if(scoped||primary.hit||!fast||elapsed>30||bitmap.width<256||bitmap.height<160)return primary;
     const detail=analyze(bitmap,centeredCrop(visible.width*.5,visible.height*.5),centeredCrop(.5,.5));
     return detail.hit&&detail.areaFraction>=.0015?detail:primary;
   }
@@ -163,7 +163,7 @@ self.onmessage=async ({data})=>{
   if(data.type==='frame'){
     const {bitmap,generation,capturedAt,shotId,crop,zone}=data;
     try{
-      const result=detect(bitmap,crop||centeredCrop(1,1),zone,Boolean(shotId),data.burst);
+      const result=detect(bitmap,crop||centeredCrop(1,1),zone,Boolean(shotId),data.burst,data.scoped);
       self.postMessage({type:'result',...result,speed,generation,capturedAt,shotId},[result.mask.pixels.buffer]);
     }catch(e){self.postMessage({type:'error',message:e.message,shotId})}
     finally{bitmap.close()}

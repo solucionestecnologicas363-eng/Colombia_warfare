@@ -52,7 +52,7 @@ export class Camera{
     if(!track)return '';
     return (track.label||'Cámara activa')+' · '+this.video.videoWidth+' × '+this.video.videoHeight;
   }
-  async start(deviceId='',fallback=true){
+  async start(){
     if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error('Se requiere HTTPS y acceso a la cámara.');
     this.stop();
     const generation=this.generation;
@@ -63,11 +63,6 @@ export class Camera{
     const width=cameraWidth();
     const settings={width:{ideal:width},height:{ideal:width*9/16},frameRate:{ideal:30,max:30}};
     const options=[{...settings,facingMode:{ideal:'environment'}},{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480}},true];
-    if(deviceId){
-      const exact={deviceId:{exact:deviceId}};
-      if(!fallback)options.length=0;
-      options.unshift({...settings,...exact},exact);
-    }
     let lastError;
     for(const constraints of options){
       try{

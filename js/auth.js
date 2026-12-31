@@ -90,8 +90,21 @@ async function check(){
   }catch(error){if(current===session&&!authorized)status.textContent=error.message||'Sin conexión. Volveremos a intentarlo.'}
   finally{if(current===session)checking=false}
 }
+const standalone=matchMedia('(display-mode: standalone)');
+function inInstalledApp(){
+  return standalone.matches||navigator.standalone===true;
+}
+function updateRegistration(){
+  const installed=inInstalledApp();
+  $('app-registration').hidden=!installed;
+  $('install-notice').hidden=installed;
+}
+standalone.addEventListener?.('change',updateRegistration);
+addEventListener('pageshow',updateRegistration);
+updateRegistration();
+
 button.onclick=async()=>{
-  if(!session)return;
+  if(!session||!inInstalledApp())return;
   const current=session;
   clearInterval(timer);button.disabled=true;status.textContent='Enviando código…';
   try{

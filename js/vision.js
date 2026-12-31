@@ -1,5 +1,5 @@
 import {cameraWidth,mobileRuntime} from './performance.js';
-import {shotgunCoverage,visibleCameraCrop} from './shot-zone.js';
+import {scopeCrop,shotgunCoverage,visibleCameraCrop} from './shot-zone.js';
 
 let worker=null,loading=null,ready=false,busy=false,latest=null,capturedAt=0,generation=0,nextRun=0;
 const shots=new Map();
@@ -82,19 +82,19 @@ function snapshot(video,canvas,context,limit,crop=null){
   return createImageBitmap(canvas);
 }
 
-export async function updateVision(video,zone=null){
+export async function updateVision(video,zone=null,zoom=1){
   if(!ready||busy||shots.size||video.readyState<2||performance.now()<nextRun)return;
   busy=true;
-  const now=performance.now(),frameGeneration=generation,crop=visibleCameraCrop(video);
+  const now=performance.now(),frameGeneration=generation,scope=scopeCrop(video,zoom,zone),crop=scope||visibleCameraCrop(video);
   let bitmap;
   try{
-    if(mobileRuntime)bitmap=await snapshot(video,trackingFrame,trackingContext,480);
+    if(scope||mobileRuntime)bitmap=await snapshot(video,trackingFrame,trackingContext,480,scope);
     else{
       try{bitmap=await createImageBitmap(video)}
       catch{bitmap=await snapshot(video,trackingFrame,trackingContext,Infinity)}
     }
     if(frameGeneration!==generation||!worker){bitmap.close();busy=false;return}
-    worker.postMessage({type:'frame',bitmap,crop,zone,capturedAt:now,generation:frameGeneration},[bitmap]);
+    worker.postMessage({type:'frame',bitmap,crop,zone,scoped:!!scope,capturedAt:now,generation:frameGeneration},[bitmap]);
   }catch(e){
     bitmap?.close();busy=false;nextRun=performance.now()+250;
     console.warn('Captura:',e);
@@ -123,21 +123,22 @@ function finishShot(id,result){
 function cancelShots(){
   for(const id of shots.keys())finishShot(id,null);
 }
-export function findTarget(video,players,zone=null,burst=false){
+export function findTarget(video,players,zone=null,burst=false,zoom=1){
   // Una captura en proceso y como máximo una en espera. Nunca reutilizar un impacto.
   if(!ready||shots.size>=(burst?2:1)||video.readyState<2||!video.videoWidth)return Promise.resolve(null);
   return new Promise(resolve=>{
     const id=++shotSequence,frameGeneration=generation,now=performance.now(),visible=visibleCameraCrop(video);
-    const crop=burst?burstCrop(video,visible,now):visible;
-    shots.set(id,{resolve,players,zone,burst,scale:burstScale,timer:setTimeout(()=>finishShot(id,null),1500)});
+    const scope=scopeCrop(video,zoom,zone);
+    const crop=scope||(burst?burstCrop(video,visible,now):visible);
+    shots.set(id,{resolve,players,zone,burst:burst&&!scope,scale:burstScale,timer:setTimeout(()=>finishShot(id,null),1500)});
     let capture;
     const burstLimit=detectorSpeed==='fast'?640:detectorSpeed==='slow'?384:480;
     const limit=burst?burstLimit:mobileRuntime?cameraWidth():Infinity;
-    try{capture=snapshot(video,shotFrame,shotContext,limit,burst?crop:null)}
+    try{capture=snapshot(video,shotFrame,shotContext,limit,(scope||burst)?crop:null)}
     catch{finishShot(id,null);return}
     capture.then(bitmap=>{
       if(!shots.has(id)||generation!==frameGeneration||!worker){bitmap.close();return}
-      try{worker.postMessage({type:'frame',bitmap,crop,zone,capturedAt:now,generation:frameGeneration,shotId:id,burst},[bitmap])}
+      try{worker.postMessage({type:'frame',bitmap,crop,zone,capturedAt:now,generation:frameGeneration,shotId:id,burst,scoped:!!scope},[bitmap])}
       catch(e){bitmap.close();finishShot(id,null)}
     }).catch(()=>finishShot(id,null));
   });

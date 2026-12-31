@@ -42,3 +42,14 @@ export function shotgunCoverage(mask,zone){
   }
   return total?covered/total:0;
 }
+
+// Una región cuadrada conserva la proporción del cuerpo al entrar al segmentador.
+// Las coordenadas se mantienen relativas al sensor incluso con zoom digital.
+export function scopeCrop(video,zoom,zone=null){
+  const {videoWidth:w,videoHeight:h}=video;
+  if(!(zoom>=3.5)||!w||!h)return null;
+  const side=Math.max(96,Math.min(w,h)/zoom);
+  const width=Math.min(1,Math.max(side/w,(zone?.radiusX||0)*2.4));
+  const height=Math.min(1,Math.max(side/h,(zone?.radiusY||0)*2.4));
+  return {x:(1-width)/2,y:(1-height)/2,width,height};
+}

@@ -63,7 +63,7 @@ let preparation=null,prepareTimer=0;
 let roundGeneration=0;
 let aiming=false;
 let SoloWorld=null,soloWorld=null,soloKills=0,soloSector=1,soloWave=1,soloWaveKills=0,soloWaveSize=4,soloWaveSpawned=0,soloNearest='';
-const zoomLevels=[1.5,2.5,3.5,4];
+const zoomLevels=[1.5,2.5,3.5,4,6];
 const soloZoomLevels=[1.5,2.5,3.5,4,6,8];
 let zoomIndex=1;
 const connections=[],remotes=new Map();
@@ -168,48 +168,7 @@ fillArsenal();
 $('#player-name').value=state.name;selectWeapon(state.weapon,true);
 if(!isSecureContext)$('#secure-warning').classList.remove('hidden');
 
-let cameraId=typeof prefs.cameraId==='string'?prefs.cameraId:'';
-function savePrefs(){saveSettings('ghostline:prefs',{cameraId,name:state.name,weapon:state.weapon,volume:volumeSetting,music:musicSetting,sensitivity:sensitivitySetting,scopeSensitivity:scopeSensitivitySetting,fireLookMode,fireSensitivity:fireSensitivitySetting,moveSensitivity:moveSensitivitySetting,fireDeadzone:fireDeadzoneSetting,duelSkin:fighter.id,quality,fps:fpsEnabled})}
-const lensDialog=$('#lens-dialog'),lensSelect=$('#lens-select'),lensSave=$('#lens-save');
-const lensTest=new Camera($('#lens-video'),null);
-let lensRequest=0;
-async function previewLens(id,initial=false){
-  const request=++lensRequest;
-  const status=$('#lens-status');
-  lensSave.disabled=lensSelect.disabled=true;
-  status.textContent='Abriendo cámara…';
-  try{
-    await lensTest.start(id,initial);
-    if(request!==lensRequest)return;
-    let devices=[];
-    try{devices=await navigator.mediaDevices.enumerateDevices()}catch{}
-    if(request!==lensRequest)return;
-    const active=lensTest.stream.getVideoTracks()[0].getSettings?.().deviceId;
-    const cameras=devices.filter(d=>d.kind==='videoinput'&&d.deviceId);
-    lensSelect.replaceChildren(new Option('Automática (preferir trasera)',''));
-    cameras.forEach((d,i)=>lensSelect.add(new Option(d.label||'Cámara '+(i+1),d.deviceId)));
-    lensSelect.value=(initial||id)&&cameras.some(d=>d.deviceId===active)?active:'';
-    status.textContent=lensTest.description+(id&&active!==id?' · Se abrió otra cámara.':'');
-    lensSave.disabled=false;
-  }catch(error){
-    if(request===lensRequest)status.textContent=error.message||'No se pudo abrir la cámara.';
-  }finally{
-    if(request===lensRequest)lensSelect.disabled=false;
-  }
-}
-$('#lens-open').onclick=()=>{
-  lensDialog.showModal();
-  previewLens(cameraId,true);
-};
-lensSelect.onchange=()=>previewLens(lensSelect.value);
-lensSave.onclick=()=>{
-  cameraId=lensSelect.value;
-  savePrefs();
-  lensDialog.close();
-};
-$('#lens-cancel').onclick=()=>lensDialog.close();
-lensDialog.onclose=()=>{lensRequest++;lensTest.stop()};
-addEventListener('pagehide',()=>{if(lensDialog.open)lensDialog.close()});
+function savePrefs(){saveSettings('ghostline:prefs',{name:state.name,weapon:state.weapon,volume:volumeSetting,music:musicSetting,sensitivity:sensitivitySetting,scopeSensitivity:scopeSensitivitySetting,fireLookMode,fireSensitivity:fireSensitivitySetting,moveSensitivity:moveSensitivitySetting,fireDeadzone:fireDeadzoneSetting,duelSkin:fighter.id,quality,fps:fpsEnabled})}
 
 function setP2P(text){$('#p2p-status').textContent=text}
 function wireNetwork(n){
@@ -581,7 +540,7 @@ async function loadRound(pending){
       SoloWorld=module.SoloWorld;buildDuelWorld(round);
     }else{
       // Preparar el arma mientras se abre la cámara, antes de entrar en la ronda.
-      await Promise.all([camera.start(cameraId),loadVision(),preloadSounds(),ui.prepareCameraWeapon(state.weapon)]);
+      await Promise.all([camera.start(),loadVision(),preloadSounds(),ui.prepareCameraWeapon(state.weapon)]);
     }
     if(preparation!==pending){if(!started&&!preparation)camera.stop();return}
     pending.localReady=true;
@@ -881,7 +840,7 @@ function startTracking(){
   clearInterval(trackingTimer);
   trackingTimer=setInterval(()=>{
     if(!started||matchOver||!debugEnabled)return;
-    updateVision($('#camera'),aimZone());
+    updateVision($('#camera'),aimZone(),aiming?zoomLevels[zoomIndex]:1);
   },70);
 }
 const debugButton=$('#vision-debug-toggle'),debugLayer=$('#vision-debug');
@@ -939,7 +898,7 @@ async function fire(){
   if(isVirtual()){fireAtBot(w,now);return}
   if(state.weapon!=='smg'&&!shotReady())return;
   const round=roundGeneration,weapon=state.weapon;
-  const validation=findTarget($('#camera'),rivals(),aimZone(),weapon==='smg');
+  const validation=findTarget($('#camera'),rivals(),aimZone(),weapon==='smg',aiming?zoomLevels[zoomIndex]:1);
   lastShot=now;state.ammo--;shotFeedback(w);ui.shot(w.spread*(aiming ? .65 : 1));updateStats();
   const found=await validation;
   if(round!==roundGeneration||!started||matchOver)return;
