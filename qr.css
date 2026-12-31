@@ -655,3 +655,6 @@ summary.pad-focused{outline:2px solid var(--cyan);outline-offset:-3px;border-rad
 #activation #app-registration[hidden],#activation #install-notice[hidden]{display:none}
 #activation #activation-progress:not([hidden]){display:flex;justify-content:center;align-items:center;gap:10px;margin:12px 0;color:#c2ec91}
 #activation #activation-progress[hidden]{display:none}
+#activation #buy-whatsapp{display:block;margin:12px 0;padding:14px;border-radius:14px;background:#25d366;color:#04210f;font-weight:800;text-align:center;text-decoration:none}
+#app-registration .activation-code{display:block;margin:6px 0 10px;font:400 13px/1.4 system-ui;color:#dce5db;text-align:center}
+#device-code{font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.08em;user-select:all}

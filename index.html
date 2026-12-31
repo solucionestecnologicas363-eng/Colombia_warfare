@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>COLOMBIA WARFARE 1.1.20 · ILLEGAL ARMED GROUPS</title>
+  <title>COLOMBIA WARFARE 1.1.22 · ILLEGAL ARMED GROUPS</title>
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="manifest" href="manifest.json">
@@ -43,7 +43,7 @@
   <div id="activation" role="dialog" aria-modal="true" aria-labelledby="activation-title">
     <div class="panel activation-card">
       <h2 id="activation-title">Activa tu dispositivo</h2>
-      <p id="install-notice"><strong>Descarga la aplicación y ábrela desde su ícono en tu celular.</strong> Pulsa «Solicitar activación» y envía por WhatsApp el mensaje con tu código.</p>
+      <p id="install-notice"><strong>Descarga la aplicación y ábrela desde su ícono en tu celular.</strong> Pulsa «Solicitar activación» y luego «Comprar por WhatsApp» para enviar tu código.</p>
       <div id="privacy-choice">
         <p>¿Autorizas a Edixon Fernando Gómez Carlosama a usar tu código de activación e identificador de instalación para gestionar y comprobar tu licencia?</p>
         <p>Al aceptar, el juego los enviará a Google Apps Script y repetirá la consulta al abrir el juego y en el menú. Al registrarte se guardan el código, una huella del identificador, el estado y las fechas en Google Sheets.</p>
@@ -57,17 +57,19 @@
       </div>
       <div id="license-actions" hidden>
       <div id="app-registration" hidden>
-        <p>Se abrirá WhatsApp con tu código de activación incluido. Revisa el mensaje y pulsa «Enviar».</p>
+        <p>Solicita la activación y luego pulsa «Comprar por WhatsApp» para enviar tu código.</p>
+        <small class="activation-code">Código de activación <output id="device-code"></output></small>
         <button id="send-code" class="primary" type="button">Solicitar activación</button>
         <div id="activation-progress" hidden><span class="update-spinner" aria-hidden="true"></span> Esperando aprobación</div>
       </div>
       <p id="activation-status" role="status"></p>
+      <a id="buy-whatsapp" href="https://wa.me/573122284474" target="_blank" rel="noopener noreferrer">Comprar por WhatsApp</a>
       <p>Por solo $2.000 lo compras para siempre.</p>
       </div>
       <button type="button" class="primary" data-install hidden>Instalar Colombia Warfare</button>
       <footer class="legal-footer">
         <a href="./privacidad.html" target="_blank" rel="noopener">Política de privacidad y avisos legales</a>
-        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.20 · © 2026 Todos los derechos reservados.</p>
+        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.22 · © 2026 Todos los derechos reservados.</p>
       </footer>
     </div>
   </div>
@@ -237,7 +239,7 @@
       <button type="button" class="primary" data-install hidden>Instalar Colombia Warfare</button>
       <footer class="legal-footer">
         <a href="./privacidad.html" target="_blank" rel="noopener">Política de privacidad y avisos legales</a>
-        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.20 · © 2026 Todos los derechos reservados.</p>
+        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.22 · © 2026 Todos los derechos reservados.</p>
       </footer>
     </section>
   </main>
