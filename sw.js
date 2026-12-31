@@ -3,7 +3,7 @@
 // Al añadir un recurso que deba funcionar sin Internet, incluye su ruta aquí.
 // CAMBIA ESTE NÚMERO cada vez que publiques una versión nueva en GitHub.
 // Ejemplo: '1.0.0' → '1.0.1' → '1.1.0'.
-const GAME_VERSION='1.1';
+const GAME_VERSION='1.2';
 const ASSETS=[
   './','./index.html','./privacidad.html','./styles.css','./qr.css','./icons/campamento.png','./icons/tablas.webp','./icons/bosque.webp','./icons/pasto.webp','./icons/arbusto.webp','./icons/selva.webp','./icons/tierra.webp','./manifest.json',
   './js/app.js','./js/duel-characters.js','./js/auth.js','./js/network.js','./js/camera.js','./js/vision.js',
