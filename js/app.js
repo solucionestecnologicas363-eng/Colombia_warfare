@@ -168,7 +168,49 @@ fillArsenal();
 $('#player-name').value=state.name;selectWeapon(state.weapon,true);
 if(!isSecureContext)$('#secure-warning').classList.remove('hidden');
 
-function savePrefs(){saveSettings('ghostline:prefs',{name:state.name,weapon:state.weapon,volume:volumeSetting,music:musicSetting,sensitivity:sensitivitySetting,scopeSensitivity:scopeSensitivitySetting,fireLookMode,fireSensitivity:fireSensitivitySetting,moveSensitivity:moveSensitivitySetting,fireDeadzone:fireDeadzoneSetting,duelSkin:fighter.id,quality,fps:fpsEnabled})}
+let cameraId=typeof prefs.cameraId==='string'?prefs.cameraId:'';
+function savePrefs(){saveSettings('ghostline:prefs',{cameraId,name:state.name,weapon:state.weapon,volume:volumeSetting,music:musicSetting,sensitivity:sensitivitySetting,scopeSensitivity:scopeSensitivitySetting,fireLookMode,fireSensitivity:fireSensitivitySetting,moveSensitivity:moveSensitivitySetting,fireDeadzone:fireDeadzoneSetting,duelSkin:fighter.id,quality,fps:fpsEnabled})}
+const lensDialog=$('#lens-dialog'),lensSelect=$('#lens-select'),lensSave=$('#lens-save');
+const lensTest=new Camera($('#lens-video'),null);
+let lensRequest=0;
+async function previewLens(id,initial=false){
+  const request=++lensRequest;
+  const status=$('#lens-status');
+  lensSave.disabled=lensSelect.disabled=true;
+  status.textContent='Abriendo cámara…';
+  try{
+    await lensTest.start(id,initial);
+    if(request!==lensRequest)return;
+    let devices=[];
+    try{devices=await navigator.mediaDevices.enumerateDevices()}catch{}
+    if(request!==lensRequest)return;
+    const active=lensTest.stream.getVideoTracks()[0].getSettings?.().deviceId;
+    const cameras=devices.filter(d=>d.kind==='videoinput'&&d.deviceId);
+    lensSelect.replaceChildren(new Option('Automática (preferir trasera)',''));
+    cameras.forEach((d,i)=>lensSelect.add(new Option(d.label||'Cámara '+(i+1),d.deviceId)));
+    lensSelect.value=(initial||id)&&cameras.some(d=>d.deviceId===active)?active:'';
+    status.textContent=lensTest.description+(id&&active!==id?' · Se abrió otra cámara.':'');
+    lensSave.disabled=false;
+  }catch(error){
+    if(request===lensRequest)status.textContent=error.message||'No se pudo abrir la cámara.';
+  }finally{
+    if(request===lensRequest)lensSelect.disabled=false;
+  }
+}
+$('#lens-open').onclick=()=>{
+  lensDialog.showModal();
+  previewLens(cameraId,true);
+};
+lensSelect.onchange=()=>previewLens(lensSelect.value);
+lensSave.onclick=()=>{
+  cameraId=lensSelect.value;
+  savePrefs();
+  lensDialog.close();
+};
+$('#lens-cancel').onclick=()=>lensDialog.close();
+lensDialog.onclose=()=>{lensRequest++;lensTest.stop()};
+addEventListener('pagehide',()=>{if(lensDialog.open)lensDialog.close()});
+
 function setP2P(text){$('#p2p-status').textContent=text}
 function wireNetwork(n){
   n.addEventListener('state',e=>{if(n!==net&&!connections.includes(n))return;const s=e.detail;setP2P(labelState(s));if(s==='connected'){clearTimeout(n.leaveTimer);if(!n.joined){n.joined=true;peerConnected(n)}}else if(s==='disconnected'){clearTimeout(n.leaveTimer);n.leaveTimer=setTimeout(()=>peerLeft(n),4000)}else if(['closed','failed'].includes(s))peerLeft(n)});
@@ -539,7 +581,7 @@ async function loadRound(pending){
       SoloWorld=module.SoloWorld;buildDuelWorld(round);
     }else{
       // Preparar el arma mientras se abre la cámara, antes de entrar en la ronda.
-      await Promise.all([camera.start(),loadVision(),preloadSounds(),ui.prepareCameraWeapon(state.weapon)]);
+      await Promise.all([camera.start(cameraId),loadVision(),preloadSounds(),ui.prepareCameraWeapon(state.weapon)]);
     }
     if(preparation!==pending){if(!started&&!preparation)camera.stop();return}
     pending.localReady=true;
@@ -872,7 +914,7 @@ function drawDiagnostics(){
       });
     }
     $('#crosshair').classList.toggle('target-locked',!!target);
-    $('#vision-status').textContent=!visionReady()?'Cargando detector…':!mask?'Actualizando silueta…':(target?'Persona en la mira':'Fondo o borde')+' · '+Math.round(confidence*100)+'%';
+    $('#vision-status').textContent=camera.description+' · '+(!visionReady()?'Cargando detector…':!mask?'Actualizando silueta…':(target?'Persona en la mira':'Fondo o borde')+' · '+Math.round(confidence*100)+'%');
   }catch(e){
     $('#vision-status').textContent='Error del detector';
     $('#crosshair').classList.remove('target-locked');

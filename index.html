@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>COLOMBIA WARFARE 1.1.8 · ILLEGAL ARMED GROUPS</title>
+  <title>COLOMBIA WARFARE 1.1.9 · ILLEGAL ARMED GROUPS</title>
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="manifest" href="manifest.json">
@@ -66,7 +66,7 @@
       <button type="button" class="primary" data-install hidden>Instalar Colombia Warfare</button>
       <footer class="legal-footer">
         <a href="./privacidad.html" target="_blank" rel="noopener">Política de privacidad y avisos legales</a>
-        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.8 · © 2026 Todos los derechos reservados.</p>
+        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.9 · © 2026 Todos los derechos reservados.</p>
       </footer>
     </div>
   </div>
@@ -217,6 +217,7 @@
         <div class="actions">
           <button id="host-btn" class="primary">Crear sala</button>
           <button id="join-btn">Unirse</button>
+          <button type="button" id="lens-open">Probar y elegir cámara</button>
         </div>
       <details class="play-guide">
         <summary>¿Cómo jugar con la cámara?</summary>
@@ -236,10 +237,19 @@
       <button type="button" class="primary" data-install hidden>Instalar Colombia Warfare</button>
       <footer class="legal-footer">
         <a href="./privacidad.html" target="_blank" rel="noopener">Política de privacidad y avisos legales</a>
-        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.8 · © 2026 Todos los derechos reservados.</p>
+        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.9 · © 2026 Todos los derechos reservados.</p>
       </footer>
     </section>
   </main>
+
+  <dialog id="lens-dialog" aria-labelledby="lens-title">
+    <h2 id="lens-title">Cámara de juego</h2>
+    <video id="lens-video" muted playsinline autoplay></video>
+    <label>Probar cámara <select id="lens-select"></select></label>
+    <p id="lens-status" role="status"></p>
+    <p>Tapa un lente a la vez. Si la imagen se oscurece, ese es el lente activo. Aquí solo aparecen las cámaras que ofrece el navegador.</p>
+    <div><button id="lens-cancel">Cerrar</button><button class="primary" id="lens-save">Usar esta cámara</button></div>
+  </dialog>
 
   <dialog id="wifi-dialog" aria-labelledby="wifi-title" aria-describedby="wifi-help wifi-shared">
     <h2 id="wifi-title"></h2>
