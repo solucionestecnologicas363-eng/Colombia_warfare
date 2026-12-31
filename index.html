@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>COLOMBIA WARFARE 1.1.9 · ILLEGAL ARMED GROUPS</title>
+  <title>COLOMBIA WARFARE 1.1.18 · ILLEGAL ARMED GROUPS</title>
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="manifest" href="manifest.json">
@@ -43,6 +43,7 @@
   <div id="activation" role="dialog" aria-modal="true" aria-labelledby="activation-title">
     <div class="panel activation-card">
       <h2 id="activation-title">Activa tu dispositivo</h2>
+      <p id="install-notice"><strong>Descarga la aplicación y actívala con el código que aparecerá al abrirla desde el ícono de tu celular.</strong> Contacta a Colombia Warfare por WhatsApp y envíanos ese código.</p>
       <div id="privacy-choice">
         <p>¿Autorizas a Edixon Fernando Gómez Carlosama a usar tu código de activación e identificador de instalación para gestionar y comprobar tu licencia?</p>
         <p>Al aceptar, el juego los enviará a Google Apps Script y repetirá la consulta al abrir el juego y en el menú. Al registrarte se guardan el código, una huella del identificador, el estado y las fechas en Google Sheets.</p>
@@ -55,9 +56,11 @@
         <p id="privacy-status" role="status"></p>
       </div>
       <div id="license-actions" hidden>
-      <p>Envía este código y contacta con el equipo de COLOMBIA WARFARE. Después espera la aprobación automática.</p>
-      <output id="device-code">------</output>
-      <button id="send-code" class="primary" type="button">Enviar código</button>
+      <div id="app-registration" hidden>
+        <p>Pulsa «Enviar código» y espera la aprobación automática.</p>
+        <output id="device-code">------</output>
+        <button id="send-code" class="primary" type="button">Enviar código</button>
+      </div>
       <p id="activation-status" role="status"></p>
       <p>Contacta con el equipo de COLOMBIA WARFARE por WhatsApp para comprar el juego.</p>
       <a class="buy-whatsapp" href="https://wa.me/573122284474?text=Quiero%20comprar%20el%20juego%20COLOMBIA%20WARFARE" target="_blank" rel="noopener noreferrer">💬 Comprar por WhatsApp</a>
@@ -66,7 +69,7 @@
       <button type="button" class="primary" data-install hidden>Instalar Colombia Warfare</button>
       <footer class="legal-footer">
         <a href="./privacidad.html" target="_blank" rel="noopener">Política de privacidad y avisos legales</a>
-        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.9 · © 2026 Todos los derechos reservados.</p>
+        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.18 · © 2026 Todos los derechos reservados.</p>
       </footer>
     </div>
   </div>
@@ -217,7 +220,6 @@
         <div class="actions">
           <button id="host-btn" class="primary">Crear sala</button>
           <button id="join-btn">Unirse</button>
-          <button type="button" id="lens-open">Probar y elegir cámara</button>
         </div>
       <details class="play-guide">
         <summary>¿Cómo jugar con la cámara?</summary>
@@ -237,19 +239,10 @@
       <button type="button" class="primary" data-install hidden>Instalar Colombia Warfare</button>
       <footer class="legal-footer">
         <a href="./privacidad.html" target="_blank" rel="noopener">Política de privacidad y avisos legales</a>
-        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.9 · © 2026 Todos los derechos reservados.</p>
+        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.18 · © 2026 Todos los derechos reservados.</p>
       </footer>
     </section>
   </main>
-
-  <dialog id="lens-dialog" aria-labelledby="lens-title">
-    <h2 id="lens-title">Cámara de juego</h2>
-    <video id="lens-video" muted playsinline autoplay></video>
-    <label>Probar cámara <select id="lens-select"></select></label>
-    <p id="lens-status" role="status"></p>
-    <p>Tapa un lente a la vez. Si la imagen se oscurece, ese es el lente activo. Aquí solo aparecen las cámaras que ofrece el navegador.</p>
-    <div><button id="lens-cancel">Cerrar</button><button class="primary" id="lens-save">Usar esta cámara</button></div>
-  </dialog>
 
   <dialog id="wifi-dialog" aria-labelledby="wifi-title" aria-describedby="wifi-help wifi-shared">
     <h2 id="wifi-title"></h2>
