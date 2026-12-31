@@ -1,9 +1,5 @@
-// El Service Worker compara los archivos del juego con su copia local.
-// La recuperación del arranque también funciona si el módulo principal falla.
-// Al añadir un recurso que deba funcionar sin Internet, incluye su ruta aquí.
-// CAMBIA ESTE NÚMERO cada vez que publiques una versión nueva en GitHub.
-// Ejemplo: '1.0.0' → '1.0.1' → '1.1.0'.
-const GAME_VERSION='1.1.1';
+// Cambia GAME_VERSION al publicar una versión nueva.
+const GAME_VERSION='1.1.4';
 const ASSETS=[
   './','./index.html','./privacidad.html','./styles.css','./qr.css','./icons/campamento.png','./icons/tablas.webp','./icons/bosque.webp','./icons/pasto.webp','./icons/arbusto.webp','./icons/selva.webp','./icons/tierra.webp','./manifest.json',
   './js/app.js','./js/duel-characters.js','./js/auth.js','./js/network.js','./js/camera.js','./js/vision.js',
@@ -15,6 +11,7 @@ const ASSETS=[
   './vendor/three/three.module.min.js','./vendor/three/three.core.min.js',
   './icons/icon-192.png','./icons/icon-512.png',
   './weapons/revolver-fps.svg','./weapons/shotgun-fps.svg','./weapons/smg-fps.svg',
+  './weapons/revolver-fps.webp','./weapons/revolver-aim.webp','./weapons/shotgun-fps.webp','./weapons/shotgun-aim.webp','./weapons/smg-fps.webp','./weapons/smg-aim.webp',
   './weapons/revolver-side.webp','./weapons/shotgun-side.webp','./weapons/smg-side.webp',
   './audio/fondo-menu.mp3','./audio/metra-loop.wav','./audio/revolver-shot.wav','./audio/escopeta-shot.wav','./audio/recargar-clean.wav',
   './audio/ronda-2.mp3','./audio/ronda-3.mp3','./audio/ronda-4.mp3',
@@ -29,34 +26,8 @@ const META='ghostline-update-meta';
 const PREFIX='ghostline-snapshot-'+encodeURIComponent(new URL(self.registration.scope).pathname)+'-';
 const urlFor=path=>new URL(path,self.registration.scope).href;
 const CURRENT=urlFor('__ghostline_current__');
-const PENDING=urlFor('__ghostline_pending__');
+const PENDING=urlFor('__ghostline_pending_'+GAME_VERSION+'__');
 let current=null,checking=null;
-
-async function gameWindows(){
-  const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});
-  const entry=new URL(self.registration.scope).pathname;
-  return clients.filter(client=>{
-    const path=new URL(client.url).pathname;
-    return path===entry||path===entry+'index.html';
-  });
-}
-async function notifyWindows(type,extra={}){
-  const windows=await gameWindows();
-  windows.forEach(client=>client.postMessage({type,...extra}));
-}
-async function reserveMenus(reserve=true){
-  const windows=await gameWindows();
-  const answers=await Promise.all(windows.map(client=>new Promise(resolve=>{
-    const channel=new MessageChannel();
-    const finish=value=>{clearTimeout(timer);channel.port1.close();resolve(value)};
-    const timer=setTimeout(()=>finish(false),2000);
-    channel.port1.onmessage=event=>finish(event.data===true);
-    client.postMessage({type:'GHOSTLINE_RESERVE_MENU',reserve},[channel.port2]);
-  })));
-  if(answers.every(Boolean))return true;
-  await notifyWindows('GHOSTLINE_UPDATE_IDLE');
-  return false;
-}
 
 async function readMeta(key){
   const cache=await caches.open(META),response=await cache.match(key);
@@ -79,36 +50,21 @@ async function fresh(url){
   if(!response.ok)throw new Error(url+' · HTTP '+response.status);
   return response;
 }
-async function sameContent(a,b){
-  if(!a||!b)return false;
-  const [left,right]=await Promise.all([a.arrayBuffer(),b.arrayBuffer()]);
-  if(left.byteLength!==right.byteLength)return false;
-  const x=new Uint8Array(left),y=new Uint8Array(right);
-  for(let i=0;i<x.length;i++)if(x[i]!==y[i])return false;
-  return true;
-}
-
-// Prepara una caché nueva antes de publicar la versión. Si falla una
-// descarga, la partida instalada conserva su versión anterior completa.
-async function buildSnapshot(previous=null,downloaded=new Map(),assets=ASSETS){
-  const name=PREFIX+GAME_VERSION+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
+async function buildSnapshot(assets){
+  const name=PREFIX+GAME_VERSION+'-'+Date.now();
   const dest=await caches.open(name);
-  try{
-    if(previous){
-      const old=await caches.open(previous.name);
-      for(const request of await old.keys()){
-        const response=await old.match(request);
-        if(response&&!downloaded.has(request.url))await dest.put(request,response);
-      }
+  const queue=assets.slice();
+  async function download(){
+    while(queue.length){
+      const url=urlFor(queue.shift());
+      await dest.put(url,await fresh(url));
     }
-    await Promise.all(assets.map(async path=>{
-      const url=urlFor(path);
-      const response=downloaded.get(url);
-      if(response)await dest.put(url,response);
-      else if(!await dest.match(url))await dest.put(url,await fresh(url));
-    }));
+  }
+  try{
+    await Promise.all([download(),download()]);
     return {name,version:Date.now(),gameVersion:GAME_VERSION};
   }catch(error){
+    queue.length=0;
     await caches.delete(name);
     throw error;
   }
@@ -124,18 +80,16 @@ async function publish(snapshot,previous){
 
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
-    // Una actualización del worker espera al menú, sin descargar la nueva copia.
-    if(await currentSnapshot())return;
-    const snapshot=await buildSnapshot(null,new Map(),STARTUP);
-    snapshot.partial=true;
+    const previous=await currentSnapshot();
+    const snapshot=await buildSnapshot(previous?ASSETS:STARTUP);
+    snapshot.partial=!previous;
     await writeMeta(PENDING,snapshot);
-    await self.skipWaiting();
   })());
 });
 self.addEventListener('activate',event=>{
   event.waitUntil((async()=>{
     const previous=await readMeta(CURRENT);
-    const pending=await readMeta(PENDING)||await buildSnapshot();
+    const pending=await readMeta(PENDING)||await buildSnapshot(ASSETS);
     if(pending){
       await publish(pending,previous);
       await (await caches.open(META)).delete(PENDING);
@@ -161,73 +115,18 @@ async function completeOfflineCache(snapshot){
       }
     }
   }
-  await Promise.all(Array.from({length:4},download));
+  await Promise.all(Array.from({length:2},download));
   if(!failed){
     snapshot.partial=false;
     await writeMeta(CURRENT,snapshot);
   }
 }
 
-// El código, estilos, imágenes y sonidos se comparan por contenido.
-// Para los recursos grandes de MediaPipe/Three.js basta comprobar sus
-// validadores HTTP; solo se descargan de nuevo cuando cambian.
-async function vendorChanged(url,cached){
-  if(!cached)return true;
-  try{
-    const headers=await fetch(url,{method:'HEAD',cache:'no-store'});
-    if(!headers.ok)return false;
-    return ['etag','last-modified','content-length'].some(name=>{
-      const before=cached.headers.get(name),after=headers.headers.get(name);
-      return before!==null&&after!==null&&before!==after;
-    });
-  }catch{return false}
-}
-async function checkUpdate(){
-  const old=await currentSnapshot();
-  if(!old)return;
-  if(old.partial)return completeOfflineCache(old);
-  if(!await reserveMenus(false))return;
-  try{
-  const cache=await caches.open(old.name),downloaded=new Map();
-  await Promise.all(ASSETS.map(async path=>{
-    const url=urlFor(path),cached=await cache.match(url);
-    if(path.startsWith('./vendor/')&&!await vendorChanged(url,cached))return;
-    const response=await fresh(url);
-    if(!await sameContent(cached,response.clone())){
-      const first=downloaded.size===0;
-      downloaded.set(url,response);
-      if(first)await notifyWindows('GHOSTLINE_UPDATE_DOWNLOADING');
-    }
-  }));
-  if(!downloaded.size){await notifyWindows('GHOSTLINE_UPDATE_IDLE');return}
-  await notifyWindows('GHOSTLINE_UPDATE_DOWNLOADING');
-  const next=await buildSnapshot(old,downloaded);
-  if(!await reserveMenus()){await caches.delete(next.name);return}
-  await publish(next,old);
-  await notifyWindows('GHOSTLINE_UPDATE_READY',{version:next.version});
-  }catch(error){await notifyWindows('GHOSTLINE_UPDATE_IDLE');throw error}
-}
 self.addEventListener('message',event=>{
-  // Ignora avisos de páginas antiguas durante el primer registro o después de activarse.
-  if(event.data?.type!=='GHOSTLINE_ACTIVATE_WAITING'||!self.registration.active||!self.registration.waiting)return;
-  if(!checking){
-    checking=(async()=>{
-      if(!await reserveMenus(false))return;
-      try{
-        await notifyWindows('GHOSTLINE_UPDATE_DOWNLOADING');
-        const snapshot=await buildSnapshot();
-        if(!await reserveMenus()){await caches.delete(snapshot.name);return}
-        await writeMeta(PENDING,snapshot);await self.skipWaiting();
-      }catch(error){await notifyWindows('GHOSTLINE_UPDATE_IDLE');throw error}
-    })().catch(error=>console.warn('Actualización pospuesta:',error)).finally(()=>checking=null);
-  }
-  event.waitUntil(checking);
-});
-self.addEventListener('message',event=>{
-  if(event.data?.type!=='GHOSTLINE_CHECK_UPDATE')return;
-  if(!checking){
-    checking=checkUpdate().catch(error=>console.warn('Actualización pospuesta:',error)).finally(()=>checking=null);
-  }
+  if(event.data?.type!=='COMPLETE_OFFLINE_CACHE')return;
+  checking??=currentSnapshot().then(snapshot=>{
+    if(snapshot?.partial)return completeOfflineCache(snapshot);
+  }).finally(()=>checking=null);
   event.waitUntil(checking);
 });
 

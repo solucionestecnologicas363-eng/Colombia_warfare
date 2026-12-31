@@ -13,24 +13,35 @@ import qrcode from '../vendor/qrcode.mjs';
 // Android puede terminar de ocultar las barras después de devolver el foco.
 const mobileDisplay=matchMedia('(pointer: coarse), (display-mode: standalone), (display-mode: fullscreen)').matches||!!window.ReactNativeWebView;
 if(mobileDisplay){
-  let frame,settle;
+  let frame,lastWidth=0,lastHeight=0;
   function refreshDisplay(){
     if(document.hidden)return;
     cancelAnimationFrame(frame);
     frame=requestAnimationFrame(()=>{
-      if(!document.hidden&&innerWidth&&innerHeight){
+      if(!document.hidden&&innerWidth&&innerHeight&&(innerWidth!==lastWidth||innerHeight!==lastHeight)){
+        lastWidth=innerWidth;
+        lastHeight=innerHeight;
         window.dispatchEvent(new Event('resize'));
       }
     });
   }
+  let wakeLock=null,requestingLock=false;
+  async function keepScreenAwake(){
+    if(!navigator.wakeLock||wakeLock||requestingLock||document.hidden)return;
+    requestingLock=true;
+    try{
+      wakeLock=await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release',()=>{wakeLock=null},{once:true});
+    }catch{} // El ahorro de batería puede impedir mantener la pantalla encendida.
+    finally{requestingLock=false}
+  }
   function resumeDisplay(){
     if(document.hidden)return;
+    keepScreenAwake();
     if(!window.ReactNativeWebView&&screen.orientation?.lock){
       try{screen.orientation.lock('landscape').catch(()=>{})}catch{}
     }
     refreshDisplay();
-    clearTimeout(settle);
-    settle=setTimeout(refreshDisplay,400);
   }
   for(const type of ['fullscreenchange','webkitfullscreenchange','visibilitychange'])document.addEventListener(type,resumeDisplay);
   for(const type of ['focus','pageshow','orientationchange'])window.addEventListener(type,resumeDisplay);
@@ -284,14 +295,12 @@ function showWaiting(){
 async function createInvitation(){net=new PeerNetwork({localOnly:true,mode:gameMode});wireNetwork(net);signalCode=await net.host();signalStep='host-answer';showQR(signalCode);$('#waiting-panel').classList.add('hidden');$('#room-panel').classList.remove('hidden');updateRoomList();$('#scan-btn').classList.remove('hidden');$('#scan-btn').textContent='Escanear respuesta';setP2P('El nuevo jugador debe escanear este QR')}
 
 async function startHosting(mode='ar'){
-  if(updateReserved)return;
   role='host';setGameMode(mode);readName();ui.screen('connect');$('#room-panel').classList.add('hidden');$('#waiting-panel').classList.add('hidden');$('#connect-role').textContent='ANFITRIÓN';$('#connect-title').textContent='Muestra tu QR';
   $('#retry-network').classList.add('hidden');
   $('#connect-help').textContent='Pide a tu amigo que pulse Unirse y escanee este QR. Luego pulsa Escanear respuesta y apunta al QR de su teléfono.';setP2P('Creando QR de la sala…');
   try{await createInvitation()}catch(e){fail(e)}
 }
 function startJoining(mode='ar'){
-  if(updateReserved)return;
   role='guest';setGameMode(mode);readName();ui.screen('connect');hideQR();$('#room-panel').classList.add('hidden');$('#waiting-panel').classList.add('hidden');$('#scan-btn').classList.add('hidden');$('#connect-role').textContent='INVITADO';$('#connect-title').textContent='Escanea al anfitrión';
   $('#retry-network').classList.add('hidden');
   $('#connect-help').textContent='Apunta la cámara al QR del teléfono que creó la sala. Después muestra tu QR de respuesta a tu amigo.';signalStep='guest-offer';setP2P('Abriendo cámara…');scanSignal()
@@ -309,11 +318,11 @@ async function processSignal(code){
 $('#back-btn').onclick=()=>{
   stopScanner();hideQR();const old=new Set([net,...connections]);net=null;connections.length=0;remotes.clear();role='';setGameMode('ar');duelToken='';
   old.forEach(n=>{if(n){clearTimeout(n.leaveTimer);n.close()}});
-  ui.screen('lobby');applyPendingUpdate();checkPwaUpdate();
+  ui.screen('lobby');
 };
 $('#retry-network').onclick=()=>$('#back-btn').click();
 const modeHome=$('#mode-home'),modeSettings=$('#mode-settings');
-let selectedModeButton=null,pendingPlay=null;
+let selectedModeButton=null;
 const playStatus=document.createElement('p');
 playStatus.className='warning';
 playStatus.setAttribute('role','status');
@@ -323,7 +332,6 @@ function showPlayStatus(button,message){
   playStatus.scrollIntoView({block:'nearest'});
 }
 function showMode(button){
-  pendingPlay=null;
   playStatus.remove();
   const returning=selectedModeButton;
   selectedModeButton=button;
@@ -357,11 +365,6 @@ function askForWifi(mode,host){
   ready.disabled=false;
   ready.textContent=host?'Crear QR':'Escanear QR';
   ready.onclick=()=>{
-    if(updateReserved){
-      ready.disabled=true;
-      ready.textContent='Actualizando…';
-      return;
-    }
     wifiDialog.close();
     if(!$('#activation').hidden)return;
     if(!host)return startJoining(mode);
@@ -538,7 +541,10 @@ async function loadRound(pending){
       const module=await import('./solo-world.js');
       if(preparation!==pending)return;
       SoloWorld=module.SoloWorld;buildDuelWorld(round);
-    }else await Promise.all([camera.start(),loadVision(),preloadSounds()]);
+    }else{
+      // Preparar el arma mientras se abre la cámara, antes de entrar en la ronda.
+      await Promise.all([camera.start(),loadVision(),preloadSounds(),ui.prepareCameraWeapon(state.weapon)]);
+    }
     if(preparation!==pending){if(!started&&!preparation)camera.stop();return}
     pending.localReady=true;
     $('#loading-status').textContent=isNetworkedVirtual()?'Ciudad lista. Esperando al compañero…':'Detector listo. Esperando al rival…';
@@ -577,11 +583,6 @@ function startGame(health=state.maxHealth,resetScores=false){
 }
 async function prepareSoloGame(button=soloMission==='zombies'?zombieButton:$('#town-btn')){
   if(started||preparation||ui.currentScreen==='loading')return;
-  if(updateReserved){
-    pendingPlay=button;
-    showPlayStatus(button,'Terminando la actualización para iniciar la partida…');
-    return;
-  }
   playStatus.remove();
   try{
     role='solo';setGameMode('ar');readName();ui.screen('loading');
@@ -679,13 +680,13 @@ $('#resume-btn').onclick=()=>{
     $('#game').classList.remove('active','solo-mode','hud-menu-preview');$('#resume-btn').textContent='Continuar';
     clearMenuFocus();
     $('#lobby-controls-btn').focus({preventScroll:true});
-    applyPendingUpdate();return;
+    return;
   }
   requestGamePause(false);
 };
 $('#edit-hud-btn').onclick=()=>hudEditor.open();
 $('#lobby-controls-btn').onclick=()=>{
-  if(started||menuControlsPreview||updateReserved)return;
+  if(started||menuControlsPreview)return;
   $('#lobby').inert=true;
   menuControlsPreview=true;$('#game').classList.add('active','hud-menu-preview');
   $('#game').classList.toggle('solo-mode',$('#hud-preview-select').value==='virtual');
@@ -1549,7 +1550,7 @@ $('#rematch-btn').onclick=()=>{
   send({type:'rematch',health,resetScores:false},true);resetRound(health,false)
 };
 function leaveRound(){matchOver=true;started=false;reloadToken++;reloading=false;setAim(false);ui.reload(false);$('#reload-progress').classList.remove('active');stopFire();stopSoloRound();stopDiagnostics();clearInterval(trackingTimer);resetVision();camera.stop();ui.screen('connect')}
-$('#room-return-btn').onclick=()=>{if(role==='solo'){leaveRound();role='';setGameMode('ar');ui.screen('lobby');applyPendingUpdate();return}send({type:'waitroom'},true);leaveRound();showRoom()};
+$('#room-return-btn').onclick=()=>{if(role==='solo'){leaveRound();role='';setGameMode('ar');ui.screen('lobby');return}send({type:'waitroom'},true);leaveRound();showRoom()};
 function exitVirtualDuel(){
   leaveRound();$('#back-btn').click();
 }
@@ -1558,80 +1559,13 @@ $('#duel-result-exit').onclick=exitVirtualDuel;
 function readName(){state.name=$('#player-name').value.trim().slice(0,16)||state.name||makeCallsign();$('#player-name').value=state.name;savePrefs()}
 function fail(e){console.error(e);setP2P(e.message||'Error de conexión');ui.toast(e.message||'Error')}
 
-// La actualización de la PWA se descarga en segundo plano. Solo se
-// recarga la interfaz cuando el jugador está en el menú principal.
-let pwaRegistration=null,updatePending=false,updateReloading=false,updateChecking=false,updateReserved=false,updateTimeout=0;
-function inMainMenu(){return !wifiDialog.open&&!menuControlsPreview&&!started&&!preparation&&!$('#scanner').classList.contains('active')&&$('#lobby').classList.contains('active')}
-function applyPendingUpdate(){
-  if(!updatePending||updateReloading||!inMainMenu()||!$('#activation').hidden)return;
-  updateReloading=true;
-  location.reload();
-}
-function updateReady(){
-  clearTimeout(updateTimeout);
-  updateReserved=false;
-  updatePending=true;
-  $('#app-update-text').textContent='Actualización lista. Reiniciando…';
-  $('#app-update').classList.toggle('hidden',!inMainMenu()||!$('#activation').hidden);
-  applyPendingUpdate();
-}
-function showUpdate(text){
-  $('#app-update-text').textContent=text;
-  $('#app-update').classList.remove('hidden');
-  clearTimeout(updateTimeout);
-  updateTimeout=setTimeout(releaseUpdate,30000);
-}
-function releaseUpdate(){
-  clearTimeout(updateTimeout);
-  updateReserved=false;
-  if(!updatePending)$('#app-update').classList.add('hidden');
-  if(wifiDialog.open&&$('#wifi-ready').disabled){
-    $('#wifi-ready').disabled=false;
-    $('#wifi-ready').textContent='Continuar';
-  }
-  const button=pendingPlay;
-  pendingPlay=null;
-  if(button&&!updatePending&&inMainMenu()&&$('#activation').hidden)button.click();
-}
-async function checkPwaUpdate(){
-  if(!pwaRegistration||updateChecking||updateReloading||updateReserved||document.hidden||!inMainMenu())return;
-  updateChecking=true;
-  try{
-    await pwaRegistration.update();
-    // El primer registro se activa solo. Solo una actualización necesita autorización del menú.
-    if(navigator.serviceWorker.controller&&pwaRegistration.waiting)pwaRegistration.waiting.postMessage({type:'GHOSTLINE_ACTIVATE_WAITING'});
-    else if(!pwaRegistration.installing)navigator.serviceWorker.controller?.postMessage({type:'GHOSTLINE_CHECK_UPDATE'});
-  }catch(e){console.warn('Actualización PWA pospuesta:',e)}
-  finally{updateChecking=false}
-}
+// El navegador activa la nueva versión cuando se cierran las ventanas del juego.
 if(!window.ReactNativeWebView&&!location.pathname.startsWith('/ghostline-app/')&&'serviceWorker'in navigator&&isSecureContext){
-  new MutationObserver(applyPendingUpdate).observe($('#activation'),{attributes:true,attributeFilter:['hidden']});
-  let hadController=!!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{
-    if(hadController)updateReady();
-    else{hadController=true;navigator.serviceWorker.controller?.postMessage({type:'GHOSTLINE_CHECK_UPDATE'})}
-  });
-  navigator.serviceWorker.addEventListener('message',event=>{
-    const type=event.data?.type;
-    if(type==='GHOSTLINE_RESERVE_MENU'){
-      const allowed=inMainMenu()&&!updateReloading;
-      if(allowed){if(!updateReserved)showUpdate('Comprobando actualizaciones…');if(event.data.reserve!==false)updateReserved=true}
-      event.ports[0]?.postMessage(allowed);
-    }else if(type==='GHOSTLINE_UPDATE_DOWNLOADING'&&inMainMenu())showUpdate('Descargando actualización nueva…');
-    else if(type==='GHOSTLINE_UPDATE_IDLE')releaseUpdate();
-    else if(type==='GHOSTLINE_UPDATE_READY')updateReady();
-  });
   addEventListener('load',async()=>{
     try{
-      pwaRegistration=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
-      pwaRegistration.addEventListener('updatefound',()=>{
-        const worker=pwaRegistration.installing;
-        worker?.addEventListener('statechange',()=>{if(navigator.serviceWorker.controller&&worker.state==='installed'&&inMainMenu()&&pwaRegistration.waiting)pwaRegistration.waiting.postMessage({type:'GHOSTLINE_ACTIVATE_WAITING'})});
-      });
-      await checkPwaUpdate();
-      setInterval(checkPwaUpdate,60000);
-      addEventListener('focus',checkPwaUpdate);
-      document.addEventListener('visibilitychange',()=>{if(!document.hidden){applyPendingUpdate();checkPwaUpdate()}});
+      await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
+      const registration=await navigator.serviceWorker.ready;
+      registration.active?.postMessage({type:'COMPLETE_OFFLINE_CACHE'});
     }catch(e){console.warn('SW:',e)}
   });
 }

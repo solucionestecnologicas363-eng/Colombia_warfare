@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>COLOMBIA WARFARE 1.1.1 · ILLEGAL ARMED GROUPS</title>
+  <title>COLOMBIA WARFARE 1.1.4 · ILLEGAL ARMED GROUPS</title>
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="manifest" href="manifest.json">
@@ -38,8 +38,7 @@
         }
         // Los controles táctiles pueden cancelar el evento click.
         for(const type of ['pointerup','click'])document.addEventListener(type,restoreFullscreen,true);
-        window.addEventListener('focus',restoreFullscreen);
-        document.addEventListener('visibilitychange',restoreFullscreen);
+
       }
       const intro=document.getElementById('game-intro');
       if(window.ReactNativeWebView||matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -84,7 +83,7 @@
       <button type="button" class="primary" data-install hidden>Instalar Colombia Warfare</button>
       <footer class="legal-footer">
         <a href="./privacidad.html" target="_blank" rel="noopener">Política de privacidad y avisos legales</a>
-        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.1 · © 2026 Todos los derechos reservados.</p>
+        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.4 · © 2026 Todos los derechos reservados.</p>
       </footer>
     </div>
   </div>
@@ -254,7 +253,7 @@
       <button type="button" class="primary" data-install hidden>Instalar Colombia Warfare</button>
       <footer class="legal-footer">
         <a href="./privacidad.html" target="_blank" rel="noopener">Política de privacidad y avisos legales</a>
-        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.1 · © 2026 Todos los derechos reservados.</p>
+        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1.4 · © 2026 Todos los derechos reservados.</p>
       </footer>
     </section>
   </main>

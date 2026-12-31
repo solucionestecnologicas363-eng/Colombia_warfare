@@ -15,6 +15,10 @@ export class UI{
     if(id==='game')this.startModel();
     else this.model?.stop();
   }
+  async prepareCameraWeapon(id){
+    this.activeWeapon=id;
+    if(!this.model)await this.startModel();
+  }
   async startModel(){
     if(this.model){this.model.start();return}
     if(this.modelLoading||this.contextLost)return;
@@ -22,10 +26,10 @@ export class UI{
     this.modelLoading=(async()=>{
       try{
         const {ViewModel}=await import('./viewmodel.js');
-        const model=new ViewModel(canvas);
+        const model=new ViewModel(canvas,this.activeWeapon,this.currentScreen==='loading');
         canvas.addEventListener('webglcontextlost',event=>{
           event.preventDefault();model.stop();game.classList.remove('has-3d');
-          this.contextLost=true;this.model=null;
+          this.contextLost=true;this.model=null;this.updateWeaponImage();
           canvas.addEventListener('webglcontextrestored',()=>{
             this.contextLost=false;this.model=model;
             model.select(this.activeWeapon);model.aim(this.aimed);model.setAura(this.auraKind);
@@ -72,14 +76,22 @@ export class UI{
     this.model?.melee(kind);
     if(!this.model){const weapon=document.querySelector('#weapon-image');weapon.classList.remove('weapon-melee','weapon-grenade');void weapon.offsetWidth;weapon.classList.add(kind==='grenade'?'weapon-grenade':'weapon-melee')}
   }
+  updateWeaponImage(){
+    const game=document.querySelector('#game');
+    const camera=!game.classList.contains('solo-mode');
+    const file=camera?(this.aimed?'aim.webp':'fps.webp'):'fps.svg';
+    const image=document.querySelector('#weapon-image');
+    const src='./weapons/'+this.activeWeapon+'-'+file;
+    if(image.getAttribute('src')!==src)image.src=src;
+  }
   weapons(defs,active,onPick){
     const bar=document.querySelector('#weapon-bar');
-    const view=document.querySelector('#weapon-view'),image=document.querySelector('#weapon-image');
+    const view=document.querySelector('#weapon-view');
     this.activeWeapon=active;
     document.querySelector('#game').dataset.weapon=active;
     this.model?.select(active);
     view.dataset.weapon=active;
-    image.src='./weapons/'+active+'-fps.svg';
+    this.updateWeaponImage();
     document.querySelector('#crosshair').style.setProperty('--reticle-size',defs[active].reticle+'px');
     document.querySelector('#crosshair').dataset.weapon=active;
     bar.replaceChildren(...Object.entries(defs).map(([id,w])=>{
@@ -91,6 +103,7 @@ export class UI{
   }
   aim(active,zoom=2.5){
     this.aimed=active;this.model?.aim(active);
+    if(!this.model)this.updateWeaponImage();
     const camera=document.querySelector('#camera');
     camera.style.setProperty('--camera-zoom',String(zoom));
     document.querySelector('#camera-preview')?.style.setProperty('--camera-zoom',String(zoom));

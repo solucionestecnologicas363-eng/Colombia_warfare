@@ -254,7 +254,7 @@ function studioEnvironment(renderer){
 }
 
 export class ViewModel{
-  constructor(canvas){
+  constructor(canvas,initial='revolver',cameraMode=false){
     this.canvas=canvas;
     this.renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:!mobileRuntime,powerPreference:'high-performance'});
     this.renderer.setClearColor(0,0);
@@ -266,12 +266,19 @@ export class ViewModel{
     const key=new THREE.DirectionalLight(0xffffff,2.1);key.position.set(-2,4,3);this.scene.add(key);
     const fill=new THREE.DirectionalLight(0x8eaed2,1.05);fill.position.set(3,1,-3);this.scene.add(fill);
     this.auraFill=fill;this.auraKind='none';
-    this.models=Object.fromEntries(['revolver','shotgun','smg'].map(id=>{
-      const model=buildWeapon(id);
-      mergeWeaponParts(model.root);
-      return [id,model];
-    }));
-    this.active='revolver';
+    this.models={};
+    this.active=['revolver','shotgun','smg'].includes(initial)?initial:'revolver';
+    this.prepareWeapon(this.active);
+    const remaining=['revolver','shotgun','smg'].filter(id=>id!==this.active);
+    if(cameraMode){
+      const schedule=globalThis.requestIdleCallback?.bind(globalThis)??(fn=>setTimeout(fn,120));
+      const prepareNext=()=>{
+        if(this.disposed)return;
+        this.prepareWeapon(remaining.shift());
+        if(remaining.length)schedule(prepareNext);
+      };
+      schedule(prepareNext);
+    }else remaining.forEach(id=>this.prepareWeapon(id));
     this.scene.add(this.models[this.active].root);
     this.aimed=false;this.aimBlend=0;this.recoilAt=-Infinity;this.reloadAt=-Infinity;this.reloadDuration=0;
     this.running=false;this.frame=0;this.lastDraw=0;this.lastTick=0;this.frameAverage=16.7;
@@ -286,7 +293,11 @@ export class ViewModel{
     this.scene.environment=useReflections()?(this.environment?.texture??null):null;
     this.scene.environmentIntensity=1.15;
     this.pacer=new FramePacer(graphics.fps);
-    this.renderer.setPixelRatio(initialRenderScale(innerWidth,innerHeight,graphics.weapon));
+    // La cámara no renderiza un mapa 3D. Reserva más resolución para las miras.
+    const camera=mobileRuntime&&!document.getElementById('game').classList.contains('solo-mode');
+    const scale=initialRenderScale(innerWidth,innerHeight,graphics.weapon);
+    const cameraScale=Math.min(devicePixelRatio,1,Math.sqrt(360000/Math.max(1,innerWidth*innerHeight)));
+    this.renderer.setPixelRatio(camera?Math.max(scale,cameraScale):scale);
   }
   resize(){
     const width=Math.max(1,this.canvas.clientWidth),height=Math.max(1,this.canvas.clientHeight);
@@ -294,8 +305,15 @@ export class ViewModel{
     this.applyGraphics();
     this.renderer.setSize(width,height,false);
   }
+  prepareWeapon(id){
+    if(this.models[id])return;
+    const model=buildWeapon(id);
+    mergeWeaponParts(model.root);
+    this.models[id]=model;
+  }
   select(id){
-    if(!this.models[id])return;
+    if(!['revolver','shotgun','smg'].includes(id))return;
+    this.prepareWeapon(id);
     if(id!==this.active){
       this.scene.remove(this.models[this.active].root);
       this.active=id;
@@ -390,7 +408,7 @@ export class ViewModel{
     this.renderer.render(this.scene,this.camera);
   }
   dispose(){
-    this.stop();this.renderer.dispose();
+    this.disposed=true;this.stop();this.renderer.dispose();
     this.environment?.dispose();
     for(const model of Object.values(this.models))model.root.traverse(object=>{if(object.isMesh)object.geometry.dispose()});
   }
