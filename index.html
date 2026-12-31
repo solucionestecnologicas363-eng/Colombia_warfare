@@ -7,7 +7,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>COLOMBIA WARFARE 1.1.29 · ILLEGAL ARMED GROUPS</title>
+  <meta name="game-version" content="1.1.30">
+  <title>COLOMBIA WARFARE 1.1.30 · ILLEGAL ARMED GROUPS</title>
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="manifest" href="manifest.json">
@@ -38,7 +39,13 @@
   <video id="camera" autoplay muted playsinline webkit-playsinline></video>
   <canvas id="camera-preview" aria-hidden="true"></canvas>
   <canvas id="fx"></canvas>
-  <div id="app-update" class="hidden" role="status" aria-live="polite"><span class="update-spinner" aria-hidden="true"></span><span id="app-update-text">Descargando actualización nueva…</span></div>
+  <dialog id="update-dialog" aria-labelledby="update-title">
+    <h2 id="update-title">Actualizaciones</h2>
+    <p id="update-status" role="status">Buscando actualizaciones…</p>
+    <progress id="update-progress" aria-label="Descarga del juego" max="100" hidden></progress>
+    <button id="update-close" type="button" class="primary" hidden>Cerrar</button>
+  </dialog>
+
 
   <div id="activation" role="dialog" aria-modal="true" aria-labelledby="activation-title">
     <div class="panel activation-card">
@@ -69,7 +76,7 @@
       </div>
       <footer class="legal-footer">
         <a href="./privacidad.html" target="_blank" rel="noopener">Política de privacidad y avisos legales</a>
-        <p>Edixon Gómez · Colombia Warfare<br>Versión 1.1.29 · © 2026 Todos los derechos reservados.</p>
+        <p>Edixon Gómez · Colombia Warfare<br>Versión 1.1.30 · © 2026 Todos los derechos reservados.</p>
       </footer>
     </div>
   </div>
@@ -241,11 +248,12 @@
         </section>
       </div>
       <p id="secure-warning" class="warning hidden">Abre la app por HTTPS o localhost para usar cámara, sensores y PWA.</p>
-      <p id="startup-error" class="warning hidden" role="alert">No se pudo iniciar el juego. Comprobando actualizaciones… <button id="startup-retry" type="button">Reintentar</button></p>
+      <p id="startup-error" class="warning hidden" role="alert">No se pudo iniciar el juego. <button id="startup-retry" type="button">Reintentar</button></p>
       <button type="button" class="primary" data-install hidden>Descargar aplicación</button>
       <footer class="legal-footer">
+        <button type="button" id="check-update">Buscar actualizaciones</button>
         <a href="./privacidad.html" target="_blank" rel="noopener">Política de privacidad y avisos legales</a>
-        <p>Edixon Gómez · Colombia Warfare<br>Versión 1.1.29 · © 2026 Todos los derechos reservados.</p>
+        <p>Edixon Gómez · Colombia Warfare<br>Versión 1.1.30 · © 2026 Todos los derechos reservados.</p>
       </footer>
     </section>
   </main>
@@ -446,43 +454,13 @@
   </section>
 
   <script>
-    // Este arranque es independiente del módulo principal. Incluso si una
-    // versión guardada contiene un error, puede descargar la corrección.
     window.ghostlineBooted=false;
-    (function(){
-      var error=document.getElementById('startup-error');
-      var recovering=false;
-      function recover(){
-        if(window.ghostlineBooted)return;
-        error.classList.remove('hidden');
-        if(recovering||window.ReactNativeWebView||location.pathname.startsWith('/ghostline-app/')||!('serviceWorker' in navigator)||!window.isSecureContext)return;
-        recovering=true;
-        navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(function(registration){
-          return registration.update().then(function(){
-            if(registration.waiting)registration.waiting.postMessage({type:'GHOSTLINE_ACTIVATE_WAITING'});
-            else if(registration.installing)registration.installing.addEventListener('statechange',function(){
-              if(registration.waiting)registration.waiting.postMessage({type:'GHOSTLINE_ACTIVATE_WAITING'});
-            });
-            else if(navigator.serviceWorker.controller)navigator.serviceWorker.controller.postMessage({type:'GHOSTLINE_CHECK_UPDATE'});
-          });
-        }).catch(function(){recovering=false});
-      }
-      setTimeout(recover,15000);
-      window.addEventListener('error',recover);
-      if('serviceWorker' in navigator){
-        navigator.serviceWorker.addEventListener('controllerchange',function(){
-          if(recovering&&!window.ghostlineBooted)location.reload();
-        });
-        navigator.serviceWorker.addEventListener('message',function(event){
-          if(!window.ghostlineBooted&&recovering&&event.data&&event.data.type==='GHOSTLINE_RESERVE_MENU'&&event.ports[0])event.ports[0].postMessage(true);
-          if(recovering&&!window.ghostlineBooted&&event.data&&event.data.type==='GHOSTLINE_UPDATE_READY')location.reload();
-        });
-      }
-      document.getElementById('startup-retry').onclick=function(){
-        recovering=false;recover();location.reload();
-      };
-      window.addEventListener('load',function(){if(!window.ghostlineBooted)recover()});
-    })();
+    function showStartupError(){
+      if(!window.ghostlineBooted)document.getElementById('startup-error').classList.remove('hidden');
+    }
+    setTimeout(showStartupError,15000);
+    window.addEventListener('load',showStartupError);
+    document.getElementById('startup-retry').onclick=()=>location.reload();
   </script>
   <script>
     (()=>{

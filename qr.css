@@ -116,10 +116,8 @@
 .crosshair:is([data-weapon="smg"],[data-weapon="revolver"]) span:nth-child(n+3){height:8px;transform:translateX(-50%)}
 .crosshair:is([data-weapon="smg"],[data-weapon="revolver"]) b{display:block;width:5px;height:5px;background:#00ff36;border:0;box-shadow:0 0 0 1px #003508cc,0 0 5px #00ff3680}
 @media(prefers-reduced-motion:reduce){#weapon-view #weapon-image{animation:none!important}}
-#app-update{position:fixed;z-index:10000;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));width:36px;height:36px;display:grid;place-items:center;border:1px solid #61f5d244;border-radius:50%;background:#07101aee;color:var(--cyan);pointer-events:none}
 .network-mode-label{margin:8px 0;color:var(--cyan);font-size:11px;line-height:1.4}
 #retry-network{display:block;width:100%;margin-top:12px;min-height:42px;font-size:11px;color:var(--cyan)}
-#app-update-text{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .update-spinner{width:22px;height:22px;border:3px solid #66786b55;border-top-color:#b4d29a;border-radius:50%;animation:update-spin .8s linear infinite}
 @keyframes update-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.update-spinner{animation:none}}
@@ -138,7 +136,7 @@ button.primary,.lobby-card button.primary,.activation-card button.primary{backgr
 .virtual-lobby,.camera-lobby,.play-guide,.room-panel,.waiting-panel{background:#20282499;border-color:#79877955}
 .subtitle,.help,.field,.status-line,.solo-help,.virtual-lobby p,.pause-card label{color:#bdc9c3}
 .field input,textarea{background:#101311e8;border-color:#71827466}
-.top-hud,#game.solo-mode .players,.toast,#app-update{background:#111715e8;border-color:#82968777;color:#f1f5f2}
+.top-hud,#game.solo-mode .players,.toast{background:#111715e8;border-color:#82968777;color:#f1f5f2}
 .top-hud small,.ammo span,.ammo small{color:#b7c6bc}
 .score strong{color:#d9e8a0}
 .weapon.active{background:#36493bec;border-color:#b4d29a;color:#f2ffec}
@@ -664,3 +662,11 @@ summary.pad-focused{outline:2px solid var(--cyan);outline-offset:-3px;border-rad
 #install-help::backdrop{background:#000b}
 #install-help h2{color:#c2ec91;margin:0}
 #install-help button{width:100%;min-height:42px}
+
+#lobby #check-update{width:auto;min-height:38px;padding:6px 13px;font:700 12px system-ui;color:#ddf4c9;background:#17251b;border:1px solid #a2c686;border-radius:10px}
+#update-dialog{width:min(90vw,390px);max-height:90dvh;padding:20px;background:#111a15;color:#eff6ec;border:1px solid #829687;border-radius:16px;text-align:center}
+#update-dialog::backdrop{background:#000c}
+#update-title{color:#c2ec91;margin:0;font-size:20px}
+#update-progress{width:100%;height:16px;accent-color:#b7e68c}
+#update-close{width:100%;min-height:40px}
+#update-dialog [hidden]{display:none}

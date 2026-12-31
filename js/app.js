@@ -967,6 +967,7 @@ function navigatePadMenu(pad,buttons,pressed){
   if(buttons[1]){
     if(!pressed(1))return;
     clearMenuFocus();
+    if(dialog===updateDialog&&updateClose.hidden)return;
     if(dialog)dialog.close();
     else if($('#scanner').classList.contains('active'))$('#close-scanner').click();
     else if(hudEditor.opened)hudEditor.close(false);
@@ -1562,15 +1563,93 @@ $('#duel-result-exit').onclick=exitVirtualDuel;
 function readName(){state.name=$('#player-name').value.trim().slice(0,16)||state.name||makeCallsign();$('#player-name').value=state.name;savePrefs()}
 function fail(e){console.error(e);setP2P(e.message||'Error de conexión');ui.toast(e.message||'Error')}
 
-// El navegador activa la nueva versión cuando se cierran las ventanas del juego.
-if(!window.ReactNativeWebView&&!location.pathname.startsWith('/ghostline-app/')&&'serviceWorker'in navigator&&isSecureContext){
-  addEventListener('load',async()=>{
-    try{
-      await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
-      const registration=await navigator.serviceWorker.ready;
-      registration.active?.postMessage({type:'COMPLETE_OFFLINE_CACHE'});
-    }catch(e){console.warn('SW:',e)}
+// El botón es el único punto de entrada a la actualización del juego.
+const updateButton=$('#check-update'),updateDialog=$('#update-dialog');
+const updateStatus=$('#update-status'),updateBar=$('#update-progress'),updateClose=$('#update-close');
+const supportsUpdates=!window.ReactNativeWebView&&!location.pathname.startsWith('/ghostline-app/')&&'serviceWorker'in navigator&&isSecureContext;
+let registrationTask;
+function registerGame(){
+  if(!registrationTask){
+    registrationTask=navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
+      .catch(error=>{registrationTask=null;throw error});
+  }
+  return registrationTask;
+}
+if(supportsUpdates)addEventListener('load',async()=>{
+  try{
+    await registerGame();
+    const registration=await navigator.serviceWorker.ready;
+    registration.active?.postMessage({type:'COMPLETE_OFFLINE_CACHE'});
+  }catch(error){console.warn('SW:',error)}
+});
+function activeWorker(registration){
+  const worker=registration.installing||registration.waiting||registration.active;
+  if(!worker)throw new Error('No se pudo iniciar el servicio de actualización.');
+  return new Promise((resolve,reject)=>{
+    const timeout=setTimeout(()=>{
+      worker.removeEventListener('statechange',changed);
+      reject(new Error('No se pudo preparar la actualización. Vuelve a intentarlo.'));
+    },30000);
+    function changed(){
+      if(worker.state!=='activated'&&worker.state!=='redundant')return;
+      worker.removeEventListener('statechange',changed);
+      clearTimeout(timeout);
+      if(worker.state==='activated')resolve(worker);
+      else reject(new Error('No se pudo preparar la actualización. Vuelve a intentarlo.'));
+    }
+    worker.addEventListener('statechange',changed);
+    changed();
   });
 }
+function downloadUpdate(worker){
+  return new Promise((resolve,reject)=>{
+    const {port1,port2}=new MessageChannel();
+    let timer;
+    function finish(result){
+      clearTimeout(timer);
+      port1.close();
+      if(result.error)reject(new Error(result.error));
+      else resolve(result);
+    }
+    function resetTimeout(){
+      clearTimeout(timer);
+      timer=setTimeout(()=>finish({error:'La descarga tardó demasiado. Comprueba tu conexión e inténtalo otra vez.'}),60000);
+    }
+    port1.onmessage=({data})=>{
+      if(data.type!=='progress'){finish(data);return}
+      resetTimeout();
+      updateBar.hidden=false;
+      updateBar.value=Math.floor(100*data.done/data.total);
+      updateStatus.textContent='Descargando versión '+data.version+' · '+updateBar.value+' %';
+    };
+    resetTimeout();
+    worker.postMessage({type:'MANUAL_UPDATE',version:document.querySelector('meta[name="game-version"]').content},[port2]);
+  });
+}
+updateClose.onclick=()=>updateDialog.close();
+updateDialog.oncancel=event=>{if(updateClose.hidden)event.preventDefault()};
+updateButton.onclick=async()=>{
+  if(updateDialog.open||started||preparation||ui.currentScreen!=='lobby')return;
+  updateClose.hidden=updateBar.hidden=true;
+  updateStatus.textContent='Buscando actualizaciones…';
+  updateDialog.showModal();
+  try{
+    if(!supportsUpdates)throw new Error('Abre el juego por HTTPS o en localhost para actualizarlo.');
+    const registration=await registerGame();
+    if(!registration.installing)await registration.update();
+    const worker=await activeWorker(registration);
+    const result=await downloadUpdate(worker);
+    if(result.type==='updated'){
+      updateStatus.textContent='Versión '+result.version+' lista. Reiniciando…';
+      setTimeout(()=>location.reload(),700);
+      return;
+    }
+    updateStatus.textContent='Ya tienes la última versión disponible ('+result.version+').';
+  }catch(error){
+    updateStatus.textContent=error instanceof TypeError?'No se pudo conectar. Revisa tu conexión a Internet.':error.message;
+    updateBar.hidden=true;
+  }
+  updateClose.hidden=false;
+};
 window.ghostlineBooted=true;
 $('#startup-error')?.classList.add('hidden');

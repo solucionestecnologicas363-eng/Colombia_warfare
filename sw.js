@@ -1,5 +1,5 @@
-// Cambia GAME_VERSION al publicar una versión nueva.
-const GAME_VERSION='1.1.29';
+// Actualiza GAME_VERSION, manifest.json y la versión de index.html en cada publicación.
+const GAME_VERSION='1.1.30';
 const ASSETS=[
   './','./index.html','./privacidad.html','./styles.css','./qr.css','./icons/campamento.png','./icons/tablas.webp','./icons/bosque.webp','./icons/pasto.webp','./icons/arbusto.webp','./icons/selva.webp','./icons/tierra.webp','./manifest.json',
   './js/app.js','./js/duel-characters.js','./js/auth.js','./js/network.js','./js/camera.js','./js/vision.js',
@@ -49,19 +49,27 @@ async function fresh(url){
   if(!response.ok)throw new Error(url+' · HTTP '+response.status);
   return response;
 }
-async function buildSnapshot(assets){
+async function buildSnapshot(assets,progress=()=>{}){
+  let done=0;
   const name=PREFIX+GAME_VERSION+'-'+Date.now();
   const dest=await caches.open(name);
   const queue=assets.slice();
   async function download(){
     while(queue.length){
-      const url=urlFor(queue.shift());
-      await dest.put(url,await fresh(url));
+      const path=queue.shift(),url=urlFor(path);
+      const response=await fresh(url);
+      if(path==='./'||path==='./index.html'){
+        const html=await response.clone().text();
+        if(!html.includes('name="game-version" content="'+GAME_VERSION+'"'))throw new Error('Portada desactualizada');
+      }
+      if(path==='./manifest.json'&&(await response.clone().json()).version!==GAME_VERSION)throw new Error('Manifiesto desactualizado');
+      await dest.put(url,response);
+      progress(++done);
     }
   }
   try{
     await Promise.all([download(),download()]);
-    return {name,version:Date.now(),gameVersion:GAME_VERSION};
+    return {name,version:Date.now(),gameVersion:GAME_VERSION,manual:true,assets:ASSETS};
   }catch(error){
     queue.length=0;
     await caches.delete(name);
@@ -73,13 +81,19 @@ async function publish(snapshot,previous){
   current=snapshot;
   // Conserva una versión anterior por si todavía hay una ventana abierta.
   const keep=new Set([META,snapshot.name,previous?.name]);
-  const names=await caches.keys();
-  await Promise.all(names.filter(name=>name.startsWith(PREFIX)&&!keep.has(name)).map(name=>caches.delete(name)));
+  const names=await caches.keys().catch(()=>[]);
+  await Promise.all(names.filter(name=>name.startsWith(PREFIX)&&!keep.has(name)).map(name=>caches.delete(name).catch(()=>false)));
 }
 
+// Una instalación anterior al botón manual necesita recibirlo una sola vez.
+// Desde entonces Chrome puede renovar el worker sin cambiar la copia del juego.
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
     const previous=await currentSnapshot();
+    if(previous?.manual){
+      await self.skipWaiting();
+      return;
+    }
     const snapshot=await buildSnapshot(previous?ASSETS:STARTUP);
     snapshot.partial=!previous;
     await writeMeta(PENDING,snapshot);
@@ -88,20 +102,19 @@ self.addEventListener('install',event=>{
 self.addEventListener('activate',event=>{
   event.waitUntil((async()=>{
     const previous=await readMeta(CURRENT);
-    const pending=await readMeta(PENDING)||await buildSnapshot(ASSETS);
-    if(pending){
+    const pending=await readMeta(PENDING);
+    if(!previous?.manual&&pending){
       await publish(pending,previous);
       await (await caches.open(META)).delete(PENDING);
-    }
+    }else current=previous;
     await self.clients.claim();
-
   })());
 });
 
 // Reintenta solo los archivos pendientes sin bloquear el registro ni recargar el juego.
 async function completeOfflineCache(snapshot){
   const cache=await caches.open(snapshot.name);
-  const queue=ASSETS.slice();
+  const queue=(snapshot.assets||ASSETS).slice();
   let failed=false;
   async function download(){
     while(queue.length){
@@ -115,14 +128,50 @@ async function completeOfflineCache(snapshot){
     }
   }
   await Promise.all(Array.from({length:2},download));
-  if(!failed){
+  if(!failed&&(await readMeta(CURRENT))?.name===snapshot.name&&!updating){
     snapshot.partial=false;
     await writeMeta(CURRENT,snapshot);
   }
 }
 
+let updating=false;
+async function manualUpdate(version,port){
+  if(updating){port.postMessage({error:'Ya hay una actualización en curso.'});return}
+  updating=true;
+  let stage='check';
+  try{
+    const old=await currentSnapshot();
+    const remote=await (await fresh(urlFor('./manifest.json'))).json();
+    if(!old||remote.version!==GAME_VERSION){
+      port.postMessage({error:'La publicación aún no está completa. Vuelve a comprobar en unos minutos.'});
+      return;
+    }
+    if(old.gameVersion===GAME_VERSION){
+      port.postMessage({type:version===GAME_VERSION?'current':'updated',version:GAME_VERSION});
+      return;
+    }
+    if(GAME_VERSION.localeCompare(old.gameVersion,'en',{numeric:true})<0){
+      port.postMessage({error:'El servidor ofrece una versión anterior. Conservas la actual.'});
+      return;
+    }
+    stage='download';
+    const progress=done=>port.postMessage({type:'progress',done,total:ASSETS.length,version:GAME_VERSION});
+    progress(0);
+    const snapshot=await buildSnapshot(ASSETS,progress);
+    await publish(snapshot,old);
+    port.postMessage({type:'updated',version:GAME_VERSION});
+  }catch(error){
+    console.warn('Actualización manual:',error);
+    port.postMessage({error:stage==='check'?'No se pudo comprobar la versión. Revisa tu conexión.':'No se completó la descarga. Conservas tu versión. Comprueba la conexión y el espacio disponible.'});
+  }finally{updating=false;port.close()}
+}
+
 self.addEventListener('message',event=>{
-  if(event.data?.type!=='COMPLETE_OFFLINE_CACHE')return;
+  if(event.data?.type==='MANUAL_UPDATE'&&event.ports[0]){
+    event.waitUntil(manualUpdate(event.data.version,event.ports[0]));
+    return;
+  }
+  if(event.data?.type!=='COMPLETE_OFFLINE_CACHE'||updating)return;
   checking??=currentSnapshot().then(snapshot=>{
     if(snapshot?.partial)return completeOfflineCache(snapshot);
   }).finally(()=>checking=null);
