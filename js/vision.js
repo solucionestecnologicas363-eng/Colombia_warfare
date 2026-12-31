@@ -2,13 +2,14 @@ import {graphics,mobileRuntime} from './performance.js';
 import {shotgunCoverage,visibleCameraCrop} from './shot-zone.js';
 
 let worker=null,loading=null,ready=false,busy=false,latest=null,capturedAt=0,generation=0,nextRun=0;
-let pendingShot=null,shotSequence=0;
+const shots=new Map();
+let shotSequence=0;
 const shotFrame=document.createElement('canvas');
 const shotContext=shotFrame.getContext('2d');
 const trackingFrame=document.createElement('canvas');
 const trackingContext=trackingFrame.getContext('2d');
 export const visionReady=()=>ready;
-export const shotReady=()=>ready&&!pendingShot;
+export const shotReady=()=>ready&&!shots.size;
 
 export function loadVision(){
   if(ready)return Promise.resolve();
@@ -16,7 +17,7 @@ export function loadVision(){
   loading=new Promise((resolve,reject)=>{
     const fail=error=>{
       clearTimeout(timeout);
-      worker?.terminate();worker=null;ready=false;busy=false;loading=null;finishShot(null);
+      worker?.terminate();worker=null;ready=false;busy=false;loading=null;cancelShots();
       reject(error);
     };
     const timeout=setTimeout(()=>fail(new Error('El detector tardó demasiado')),45000);
@@ -27,14 +28,14 @@ export function loadVision(){
         if(data.type==='ready'){clearTimeout(timeout);ready=true;resolve()}
         if(data.type==='error'){
           if(!ready)fail(new Error(data.message));
-          else if(data.shotId){if(pendingShot?.id===data.shotId)finishShot(null)}
+          else if(data.shotId){finishShot(data.shotId,null)}
           else{busy=false;latest=null;nextRun=performance.now()+250}
         }
         if(data.type==='result'){
           if(data.shotId){
-            if(pendingShot?.id===data.shotId){
-              const shot=pendingShot;
-              finishShot(data.generation===generation?targetFromMask(data,shot.players,shot.zone):null);
+            const shot=shots.get(data.shotId);
+            if(shot){
+              finishShot(data.shotId,data.generation===generation?targetFromMask(data,shot.players,shot.zone):null);
             }
           }else{busy=false;nextRun=performance.now()+50}
           if(data.generation===generation&&data.capturedAt>=capturedAt){latest=data;capturedAt=data.capturedAt}
@@ -47,7 +48,7 @@ export function loadVision(){
 }
 
 export function resetVision(){
-  generation++;latest=null;capturedAt=0;nextRun=0;finishShot(null);
+  generation++;latest=null;capturedAt=0;nextRun=0;cancelShots();
 }
 
 // Keep the entire source in normalized coordinates for zoom and shotgun spread.
@@ -62,7 +63,7 @@ function snapshot(video,canvas,context,limit){
 }
 
 export async function updateVision(video,zone=null){
-  if(!ready||busy||pendingShot||video.readyState<2||performance.now()<nextRun)return;
+  if(!ready||busy||shots.size||video.readyState<2||performance.now()<nextRun)return;
   busy=true;
   const now=performance.now(),frameGeneration=generation,crop=visibleCameraCrop(video);
   let bitmap;
@@ -92,23 +93,29 @@ export function inspectTargets(video,players,zone=null){
   if(!ready||!latest||performance.now()-capturedAt>500||!video.videoWidth||video.readyState<2)return {mask:null,confidence:0,target:null};
   return {mask:latest.mask,confidence:zone?shotgunCoverage(latest.mask,zone):latest.confidence,target:targetFromMask(latest,players,zone)};
 }
-function finishShot(result){
-  if(!pendingShot)return;
-  const shot=pendingShot;pendingShot=null;
-  clearTimeout(shot.timer);shot.resolve(result);
+function finishShot(id,result){
+  const shot=shots.get(id);
+  if(!shot)return;
+  shots.delete(id);
+  clearTimeout(shot.timer);
+  shot.resolve(result);
 }
-export function findTarget(video,players,zone=null){
-  if(!shotReady()||video.readyState<2||!video.videoWidth)return Promise.resolve(null);
+function cancelShots(){
+  for(const id of shots.keys())finishShot(id,null);
+}
+export function findTarget(video,players,zone=null,burst=false){
+  // Una captura en proceso y como máximo una en espera. Nunca reutilizar un impacto.
+  if(!ready||shots.size>=(burst?2:1)||video.readyState<2||!video.videoWidth)return Promise.resolve(null);
   return new Promise(resolve=>{
     const id=++shotSequence,frameGeneration=generation,now=performance.now(),crop=visibleCameraCrop(video);
-    const shot=pendingShot={id,resolve,players,zone,timer:setTimeout(()=>{if(pendingShot?.id===id)finishShot(null)},1500)};
+    shots.set(id,{resolve,players,zone,timer:setTimeout(()=>finishShot(id,null),1500)});
     let capture;
-    try{capture=snapshot(video,shotFrame,shotContext,mobileRuntime?graphics.cameraWidth:Infinity)}
-    catch{finishShot(null);return}
+    try{capture=snapshot(video,shotFrame,shotContext,burst?480:mobileRuntime?graphics.cameraWidth:Infinity)}
+    catch{finishShot(id,null);return}
     capture.then(bitmap=>{
-      if(pendingShot!==shot||generation!==frameGeneration||!worker){bitmap.close();return}
-      try{worker.postMessage({type:'frame',bitmap,crop,zone,capturedAt:now,generation:frameGeneration,shotId:id},[bitmap])}
-      catch(e){bitmap.close();finishShot(null)}
-    }).catch(()=>{if(pendingShot===shot)finishShot(null)});
+      if(!shots.has(id)||generation!==frameGeneration||!worker){bitmap.close();return}
+      try{worker.postMessage({type:'frame',bitmap,crop,zone,capturedAt:now,generation:frameGeneration,shotId:id,burst},[bitmap])}
+      catch(e){bitmap.close();finishShot(id,null)}
+    }).catch(()=>finishShot(id,null));
   });
 }

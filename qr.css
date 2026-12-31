@@ -646,17 +646,9 @@ summary.pad-focused{outline:2px solid var(--cyan);outline-offset:-3px;border-rad
 #game.aiming:not(.has-3d) #weapon-view {
   transform:translateX(-50%) scale(.95);
 }
-#game.solo-mode.aiming[data-weapon="smg"]:not(.has-3d) #weapon-view {
+#game.aiming[data-weapon="smg"]:not(.has-3d) #weapon-view {
   width:62.7vh;
   height:62.7vh;
   transform:translateX(-55.625%);
 }
 
-/* Las vistas de cámara se proyectan con el mismo campo vertical que el arma 3D. */
-#game:not(.solo-mode):not(.has-3d) #weapon-view{
-  width:100%;height:100%;left:0;transform:none;overflow:hidden;
-}
-#game:not(.solo-mode):not(.has-3d) #weapon-image{
-  position:absolute;left:50%;bottom:0;width:100dvh;height:100%;max-width:none;
-  translate:-50% 0;filter:none;
-}

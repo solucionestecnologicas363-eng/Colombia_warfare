@@ -760,8 +760,14 @@ const fireButton=$('#fire-btn');
 let fireStickBounds=null;
 function startFire(){
   if(autoFire)return;
-  fire();
-  if(state.weapon==='smg')autoFire=setInterval(fire,20);
+  if(state.weapon!=='smg'){fire();return}
+  const repeat=()=>{
+    // Programar antes de disparar permite que stopFire cancele incluso el primer tiro.
+    const remaining=lastShot+WEAPONS.smg.rate-performance.now();
+    autoFire=setTimeout(repeat,remaining>0?Math.ceil(remaining):WEAPONS.smg.rate);
+    if(remaining<=0)fire();
+  };
+  repeat();
 }
 // Keep every input delta for aiming, but paint only the latest knob position.
 let fireKnobFrame=null;
@@ -803,7 +809,7 @@ fireButton.addEventListener('pointerdown',event=>{
 });
 fireButton.addEventListener('pointermove',moveFireStick);
 const stopFire=()=>{
-  clearInterval(autoFire);autoFire=0;firePointer=null;stopAutomaticFireSound();
+  clearTimeout(autoFire);autoFire=0;firePointer=null;stopAutomaticFireSound();
   if(fireStickBounds){
     if(fireKnobFrame!==null){cancelAnimationFrame(fireKnobFrame);fireKnobFrame=null}
     fireStickBounds=null;fireButton.classList.remove('stick-active');
@@ -893,9 +899,9 @@ async function fire(){
   const w=WEAPONS[state.weapon],now=performance.now();if(!started||matchOver||paused||state.health<=0||reloading||now-lastShot<w.rate)return;if(!isVirtual()&&!visionReady()){ui.toast('Detector no disponible');return}if(state.ammo<=0){if(state.reserve===0){stopFire();ui.toast('Sin munición · cambia al revólver')}else reload();return}
   if(role==='solo'&&soloWorld?.isMeleeActive())return;
   if(isVirtual()){fireAtBot(w,now);return}
-  if(!shotReady())return;
+  if(state.weapon!=='smg'&&!shotReady())return;
   const round=roundGeneration,weapon=state.weapon;
-  const validation=findTarget($('#camera'),rivals(),aimZone());
+  const validation=findTarget($('#camera'),rivals(),aimZone(),weapon==='smg');
   lastShot=now;state.ammo--;shotFeedback(w);ui.shot(w.spread*(aiming ? .65 : 1));updateStats();
   const found=await validation;
   if(round!==roundGeneration||!started||matchOver)return;

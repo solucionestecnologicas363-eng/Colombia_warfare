@@ -56,13 +56,13 @@ function personCrop(bitmap,base,zone){
   return width*height<base.width*base.height*.92?{x,y,width,height}:null;
 }
 
-function detect(bitmap,visible,zone,shot){
+function detect(bitmap,visible,zone,shot,burst){
   processingSize=shot?640:480;
   const started=performance.now();
   const base=zone?centeredCrop(1,1):visible;
   const primary=analyze(bitmap,base);
   const valid=result=>zone?shotgunCoverage(result.mask,zone)>0:result.hit;
-  if(valid(primary))return primary;
+  if(burst||valid(primary))return primary;
   let best=primary;
 
   // Analyze a smaller native-resolution region around the crosshair when the
@@ -113,7 +113,7 @@ self.onmessage=async ({data})=>{
   if(data.type==='frame'){
     const {bitmap,generation,capturedAt,shotId,crop,zone}=data;
     try{
-      const result=detect(bitmap,crop||centeredCrop(1,1),zone,Boolean(shotId));
+      const result=detect(bitmap,crop||centeredCrop(1,1),zone,Boolean(shotId),data.burst);
       self.postMessage({type:'result',...result,generation,capturedAt,shotId},[result.mask.pixels.buffer]);
     }catch(e){self.postMessage({type:'error',message:e.message,shotId})}
     finally{bitmap.close()}

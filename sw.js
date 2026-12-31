@@ -1,5 +1,5 @@
 // Cambia GAME_VERSION al publicar una versión nueva.
-const GAME_VERSION='1.1.4';
+const GAME_VERSION='1.1.5';
 const ASSETS=[
   './','./index.html','./privacidad.html','./styles.css','./qr.css','./icons/campamento.png','./icons/tablas.webp','./icons/bosque.webp','./icons/pasto.webp','./icons/arbusto.webp','./icons/selva.webp','./icons/tierra.webp','./manifest.json',
   './js/app.js','./js/duel-characters.js','./js/auth.js','./js/network.js','./js/camera.js','./js/vision.js',
@@ -11,7 +11,6 @@ const ASSETS=[
   './vendor/three/three.module.min.js','./vendor/three/three.core.min.js',
   './icons/icon-192.png','./icons/icon-512.png',
   './weapons/revolver-fps.svg','./weapons/shotgun-fps.svg','./weapons/smg-fps.svg',
-  './weapons/revolver-fps.webp','./weapons/revolver-aim.webp','./weapons/shotgun-fps.webp','./weapons/shotgun-aim.webp','./weapons/smg-fps.webp','./weapons/smg-aim.webp',
   './weapons/revolver-side.webp','./weapons/shotgun-side.webp','./weapons/smg-side.webp',
   './audio/fondo-menu.mp3','./audio/metra-loop.wav','./audio/revolver-shot.wav','./audio/escopeta-shot.wav','./audio/recargar-clean.wav',
   './audio/ronda-2.mp3','./audio/ronda-3.mp3','./audio/ronda-4.mp3',

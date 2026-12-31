@@ -13,7 +13,7 @@ export class UI{
     this.onScreenChange?.(id);
     document.querySelectorAll('.screen').forEach(x=>x.classList.toggle('active',x.id===id));
     if(id==='game')this.startModel();
-    else this.model?.stop();
+    else{this.retriedModel=false;this.model?.stop()}
   }
   async prepareCameraWeapon(id){
     this.activeWeapon=id;
@@ -21,7 +21,7 @@ export class UI{
   }
   async startModel(){
     if(this.model){this.model.start();return}
-    if(this.modelLoading||this.contextLost)return;
+    if(this.modelLoading||this.contextLost)return this.modelLoading;
     const game=document.querySelector('#game'),canvas=document.querySelector('#weapon-3d');
     this.modelLoading=(async()=>{
       try{
@@ -40,7 +40,13 @@ export class UI{
         this.model=model;model.select(this.activeWeapon);model.aim(this.aimed);model.movement(this.motion.x,this.motion.y,this.motion.sprint);model.setAura(this.auraKind);
         game.classList.add('has-3d');
         if(this.currentScreen==='game')model.start();
-      }catch(e){console.warn('Visor 3D no disponible:',e)}
+      }catch(e){
+        console.warn('Visor 3D no disponible:',e);
+        if(this.currentScreen==='game'&&!this.model&&!this.retriedModel){
+          this.retriedModel=true;
+          setTimeout(()=>{if(this.currentScreen==='game'&&!this.model)this.startModel()},1200);
+        }
+      }
     })();
     await this.modelLoading;
     this.modelLoading=null;
@@ -66,7 +72,13 @@ export class UI{
   }
   shot(spread=1){
     const c=document.querySelector('#crosshair');c.classList.add('kick');setTimeout(()=>c.classList.remove('kick'),90);
-    if(!this.model){const weapon=document.querySelector('#weapon-image');weapon.classList.remove('weapon-recoil');void weapon.offsetWidth;weapon.classList.add('weapon-recoil')}
+    if(!this.model){
+      const weapon=document.querySelector('#weapon-image');
+      if(weapon.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+        this.recoil?.cancel();
+        this.recoil=weapon.animate([{transform:'none'},{transform:'translateY(8%) rotate(5deg) scale(1.035)',offset:.25},{transform:'none'}],{duration:140});
+      }
+    }
     this.model?.shot();
     const x=innerWidth/2+(Math.random()-.5)*spread*5,y=innerHeight/2+(Math.random()-.5)*spread*5,g=this.ctx.createRadialGradient(x,y,0,x,y,80);
     g.addColorStop(0,'rgba(255,245,190,.8)');g.addColorStop(1,'transparent');this.ctx.fillStyle=g;this.ctx.fillRect(x-80,y-80,160,160);setTimeout(()=>this.ctx.clearRect(0,0,innerWidth,innerHeight),55);
@@ -77,11 +89,9 @@ export class UI{
     if(!this.model){const weapon=document.querySelector('#weapon-image');weapon.classList.remove('weapon-melee','weapon-grenade');void weapon.offsetWidth;weapon.classList.add(kind==='grenade'?'weapon-grenade':'weapon-melee')}
   }
   updateWeaponImage(){
-    const game=document.querySelector('#game');
-    const camera=!game.classList.contains('solo-mode');
-    const file=camera?(this.aimed?'aim.webp':'fps.webp'):'fps.svg';
+    if(this.model)return;
     const image=document.querySelector('#weapon-image');
-    const src='./weapons/'+this.activeWeapon+'-'+file;
+    const src='./weapons/'+this.activeWeapon+'-fps.svg';
     if(image.getAttribute('src')!==src)image.src=src;
   }
   weapons(defs,active,onPick){
@@ -103,7 +113,6 @@ export class UI{
   }
   aim(active,zoom=2.5){
     this.aimed=active;this.model?.aim(active);
-    if(!this.model)this.updateWeaponImage();
     const camera=document.querySelector('#camera');
     camera.style.setProperty('--camera-zoom',String(zoom));
     document.querySelector('#camera-preview')?.style.setProperty('--camera-zoom',String(zoom));
