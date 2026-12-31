@@ -152,7 +152,6 @@ button.primary,.lobby-card button.primary,.activation-card button.primary{backgr
 #game.solo-mode #move-stick.sprinting{border-color:#b4d29a;box-shadow:0 0 18px #9bcb7966}
 #game.solo-mode #move-stick.sprinting i{background:#85a97c;border-color:#c8e4bd}
 .pause-panel{background:#080808d9}
-.buy-whatsapp{background:#25d366;color:#062b16;border:1px solid #25d366}
 #mission-hud{position:absolute;z-index:6;top:68px;left:50%;transform:translateX(-50%);width:max-content;max-width:48vw;padding:7px 12px;background:#111715e8;border:1px solid #829687;color:#dcebd4;border-radius:8px;font-size:11px;font-weight:800;text-align:center;pointer-events:none}
 #mission-progress{position:absolute;z-index:8;width:100px;height:11px;transform:translate(-50%,-100%);border:1px solid #f4e4a3;background:#111b16eb;border-radius:6px;overflow:hidden;pointer-events:none;box-shadow:0 0 9px #f5d87b55}
 #mission-progress i{display:block;height:100%;width:0;background:#b4d29a}
@@ -654,3 +653,5 @@ summary.pad-focused{outline:2px solid var(--cyan);outline-offset:-3px;border-rad
 #activation #install-notice{padding:10px 12px;border:1px solid #f1c56c;border-radius:10px;background:#302410;color:#fff3d5;line-height:1.4}
 #install-notice strong{display:block;color:#ffda89}
 #activation #app-registration[hidden],#activation #install-notice[hidden]{display:none}
+#activation #activation-progress:not([hidden]){display:flex;justify-content:center;align-items:center;gap:10px;margin:12px 0;color:#c2ec91}
+#activation #activation-progress[hidden]{display:none}

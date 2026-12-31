@@ -182,14 +182,12 @@
 #install-app{width:100%;margin-bottom:12px}
 #install-status:empty{display:none}
 .activation-card{width:min(100%,380px);padding:24px}
-#device-code{display:block;margin:16px 0;font-size:2.4rem;font-weight:800;letter-spacing:.2em;color:var(--cyan);user-select:all}
-.buy-whatsapp{display:block;padding:14px;border-radius:12px;background:#25d366;color:#04210f;font-weight:800;text-decoration:none}
 
 /* Estilo moderno */
 #lobby,#activation{background:radial-gradient(circle at 50% 0,#10403c 0,var(--ink) 60%)}
 .lobby-card,.activation-card{border:1px solid rgba(97,245,210,.25);border-radius:24px;background:var(--glass);box-shadow:0 24px 60px #0008;backdrop-filter:blur(14px)}
 .lobby-card h1{background:linear-gradient(90deg,#fff,var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
-.lobby-card button,.activation-card button,.buy-whatsapp{border-radius:14px;min-height:48px;transition:transform .15s,filter .15s}
+.lobby-card button,.activation-card button{border-radius:14px;min-height:48px;transition:transform .15s,filter .15s}
 .lobby-card button.primary,.activation-card button.primary{background:linear-gradient(135deg,var(--cyan),#2bb8d9);color:#04131a;border:0}
-.lobby-card button:active,.activation-card button:active,.buy-whatsapp:active{transform:scale(.97);filter:brightness(1.15)}
+.lobby-card button:active,.activation-card button:active{transform:scale(.97);filter:brightness(1.15)}
 .virtual-lobby,.play-guide{border-radius:18px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04)}

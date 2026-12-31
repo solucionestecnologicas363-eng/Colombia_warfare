@@ -68,7 +68,17 @@ async function validLicense(license){
     return await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,fromBase64(license.signature),encoder.encode(license.payload));
   }catch{return false}
 }
+const progress=$('activation-progress');
+const REQUEST_KEY='ghostline:activation-requested';
+function showRequestState(pending){
+  progress.hidden=!pending;
+  button.textContent=pending?'Volver a solicitar':'Solicitar activación';
+}
 function setAuthorized(value){
+  if(value){
+    write(REQUEST_KEY,'');
+    showRequestState(false);
+  }
   authorized=value;lock(!value);
   if(!value)write(LICENSE_KEY,'');
 }
@@ -85,7 +95,7 @@ async function check(){
       clearInterval(timer);write(LICENSE_KEY,JSON.stringify(response.license));write(ACTIVE_KEY,'false');setAuthorized(true);
     }else if(response.approved===false){
       const wasAuthorized=authorized;setAuthorized(false);
-      status.textContent=wasAuthorized?'Tu acceso fue desactivado. Contacta con el equipo de COLOMBIA WARFARE.':'Código pendiente de aprobación.';
+      status.textContent=wasAuthorized?'Tu acceso fue desactivado. Contacta con el equipo de COLOMBIA WARFARE.':progress.hidden?'':'Si ya enviaste el mensaje, no necesitas volver a solicitar.';
     }else if(!authorized)status.textContent=response.license?'La firma de la licencia no coincide. Contacta con el equipo de COLOMBIA WARFARE.':'El servidor todavía no entrega licencias firmadas. Actualiza la implementación de Apps Script.';
   }catch(error){if(current===session&&!authorized)status.textContent=error.message||'Sin conexión. Volveremos a intentarlo.'}
   finally{if(current===session)checking=false}
@@ -107,21 +117,32 @@ addEventListener('pageshow',updateRegistration);
 updateRegistration();
 
 button.onclick=async()=>{
-  if(!session||!inInstalledApp())return;
+  if(!session||!inInstalledApp()||button.disabled||authorized)return;
   const current=session;
-  clearInterval(timer);button.disabled=true;status.textContent='Enviando código…';
+  const message='Hola, quiero comprar el juego Ghostline Colombia. Mi código de activación es '+code+'.';
+  button.disabled=true;
+  button.textContent='Solicitando activación…';
+  progress.hidden=false;
+  status.textContent='Registrando solicitud…';
   try{
+    // Abrir el chat durante el toque para conservar el gesto del usuario.
+    window.open('https://wa.me/573122284474?text='+encodeURIComponent(message),'_blank','noopener,noreferrer');
     await api('register',current);
-    if(current!==session)return;
+    if(current!==session||authorized)return;
+    write(REQUEST_KEY,code);
+    showRequestState(true);
+    status.textContent='Envía el mensaje en WhatsApp para completar la solicitud.';
     await check();
-    if(current!==session)return;
-    if(!gate.hidden)timer=setInterval(check,15000);
-    button.textContent='Volver a enviar';
-  }catch(error){if(current!==session)return;status.textContent=error.message||'No se pudo enviar. Revisa tu conexión a Internet.'}
-  button.disabled=false;
+  }catch(error){
+    if(current!==session||authorized)return;
+    progress.hidden=true;
+    button.textContent='Volver a solicitar';
+    status.textContent='No se pudo registrar la solicitud. Revisa tu conexión y vuelve a intentarlo.';
+  }finally{
+    if(current===session)button.disabled=false;
+  }
 };
 
-$('device-code').textContent=code;
 lock(true);
 
 async function verify(){
@@ -146,6 +167,7 @@ function showChoice(){
 function startSession(){
   if(session)return;
   session=new AbortController();
+  showRequestState(read(REQUEST_KEY)===code);
   showChoice();
   initialize(session);
 }
@@ -154,6 +176,7 @@ function stopSession(){
   session=null;
   clearInterval(timer);timer=0;
   checking=authorized=false;
+  showRequestState(false);
   button.disabled=false;
   status.textContent='';
   lock(true);
