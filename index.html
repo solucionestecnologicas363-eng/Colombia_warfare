@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#090909">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>COLOMBIA WARFARE 1.1 · ILLEGAL ARMED GROUPS</title>
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="qr.css">
+</head>
+<body>
+  <button id="game-intro" type="button" aria-label="Saltar introducción">
+    <span class="intro-flag"></span>
+    <span class="intro-name">COLOMBIA <em>WARFARE</em></span>
+    <span class="intro-caption">ILLEGAL ARMED GROUPS</span>
+    <small>TOCA PARA SALTAR</small>
+  </button>
+  <script>
+    (function(){
+      const root=document.documentElement;
+      const request=root.requestFullscreen||root.webkitRequestFullscreen;
+      if(request&&matchMedia('(pointer: coarse), (display-mode: standalone), (display-mode: fullscreen)').matches){
+        let requesting=false;
+        async function restoreFullscreen(event){
+          if(event.target?.closest?.('[data-install]'))return;
+          if(requesting||document.hidden||document.fullscreenElement||document.webkitFullscreenElement)return;
+          if(navigator.userActivation?.isActive===false)return;
+          requesting=true;
+          try{await request.call(root,{navigationUI:'hide'})}
+          catch{} // El navegador puede exigir un nuevo toque después de cerrar la barra.
+          finally{requesting=false}
+        }
+        // Los controles táctiles pueden cancelar el evento click.
+        for(const type of ['pointerup','click'])document.addEventListener(type,restoreFullscreen,true);
+        window.addEventListener('focus',restoreFullscreen);
+        document.addEventListener('visibilitychange',restoreFullscreen);
+      }
+      const intro=document.getElementById('game-intro');
+      if(window.ReactNativeWebView||matchMedia('(prefers-reduced-motion: reduce)').matches){
+        intro.remove();return;
+      }
+      const dismiss=()=>intro.remove();
+      intro.onclick=dismiss;
+      intro.addEventListener('animationend',event=>{
+        if(event.target===intro)dismiss();
+      });
+      setTimeout(dismiss,1000);
+    })();
+  </script>
+  <video id="camera" autoplay muted playsinline webkit-playsinline></video>
+  <canvas id="camera-preview" aria-hidden="true"></canvas>
+  <canvas id="fx"></canvas>
+  <div id="app-update" class="hidden" role="status" aria-live="polite"><span class="update-spinner" aria-hidden="true"></span><span id="app-update-text">Descargando actualización nueva…</span></div>
+
+  <div id="activation" role="dialog" aria-modal="true" aria-labelledby="activation-title">
+    <div class="panel activation-card">
+      <h2 id="activation-title">Activa tu dispositivo</h2>
+      <div id="privacy-choice">
+        <p>¿Autorizas a Edixon Fernando Gómez Carlosama a usar tu código de activación e identificador de instalación para gestionar y comprobar tu licencia?</p>
+        <p>Al aceptar, el juego los enviará a Google Apps Script y repetirá la consulta al abrir el juego y en el menú. Al registrarte se guardan el código, una huella del identificador, el estado y las fechas en Google Sheets.</p>
+        <p>Puedes consultar, corregir o pedir la eliminación de tus datos y retirar la autorización. Sin autorización no se puede validar el acceso. Si eres menor de edad, no continúes. Pide a tu representante legal que contacte al responsable antes de activar el juego.</p>
+        <a href="./privacidad.html">Leer la política y consultar los datos de contacto</a>
+        <div class="privacy-actions">
+          <button type="button" id="privacy-decline">No autorizo</button>
+          <button type="button" id="privacy-accept" class="primary">Autorizo y continúo</button>
+        </div>
+        <p id="privacy-status" role="status"></p>
+      </div>
+      <div id="license-actions" hidden>
+      <p>Envía este código y contacta con el equipo de COLOMBIA WARFARE. Después espera la aprobación automática.</p>
+      <output id="device-code">------</output>
+      <button id="send-code" class="primary" type="button">Enviar código</button>
+      <p id="activation-status" role="status"></p>
+      <p>Contacta con el equipo de COLOMBIA WARFARE por WhatsApp para comprar el juego.</p>
+      <a class="buy-whatsapp" href="https://wa.me/573122284474?text=Quiero%20comprar%20el%20juego%20COLOMBIA%20WARFARE" target="_blank" rel="noopener noreferrer">💬 Comprar por WhatsApp</a>
+      <p>Por solo $2.000 lo compras para siempre.</p>
+      </div>
+      <button type="button" class="primary" data-install hidden>Instalar Colombia Warfare</button>
+      <footer class="legal-footer">
+        <a href="./privacidad.html" target="_blank" rel="noopener">Política de privacidad y avisos legales</a>
+        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1 · © 2026 Todos los derechos reservados.</p>
+      </footer>
+    </div>
+  </div>
+  <dialog id="privacy-dialog" aria-label="Política de privacidad">
+    <form method="dialog"><button id="privacy-revoke" type="button" hidden>Retirar autorización</button><button type="submit">Cerrar</button></form>
+    <iframe title="Política de privacidad y avisos legales"></iframe>
+  </dialog>
+  <script>
+    const privacyDialog=document.getElementById('privacy-dialog');
+    document.addEventListener('click',event=>{
+      const link=event.target.closest('a[href="./privacidad.html"]');
+      if(!link||!privacyDialog.showModal)return;
+      event.preventDefault();
+      privacyDialog.querySelector('iframe').src='./privacidad.html#integrada';
+      privacyDialog.showModal();
+    });
+  </script>
+  <script type="module" src="js/auth.js"></script>
+
+  <main id="lobby" class="screen active">
+    <section class="panel lobby-card">
+      <div id="mode-home">
+        <header class="operator">
+          <h1 aria-label="COLOMBIA WARFARE · ILLEGAL ARMED GROUPS">
+            <span class="title-main">COLOMBIA WARFARE</span>
+            <span class="title-country">ILLEGAL ARMED GROUPS</span>
+          </h1>
+          <label class="field">TU NOMBRE<input id="player-name" maxlength="16" autocomplete="nickname" placeholder="Tu nombre de jugador"></label>
+        </header>
+        <div class="mode-picker">
+          <p class="subtitle">Elige un modo de juego</p>
+          <nav aria-label="Modos de juego y ajustes">
+            <button type="button" data-mode="solo" aria-controls="panel-solo" style="--accent:#c2ec91">
+              <svg aria-hidden="true" viewBox="0 0 32 32"><path d="M16 2 28 7v8q0 9-12 15Q4 24 4 15V7ZM10 15l6-5 6 5M10 21l6-5 6 5"/></svg>
+              <span>Hordas<small>Un jugador</small></span>
+            </button>
+            <button type="button" data-mode="zombie" aria-controls="panel-zombie" style="--accent:#ff977d">
+              <svg aria-hidden="true" viewBox="0 0 32 32"><path d="M11 26v-4Q4 21 4 13a12 11 0 0 1 24 0q0 8-7 9v5H11ZM9 13l5 2-2 3H9ZM23 13l-5 2 2 3h3ZM16 24v3"/></svg>
+              <span>Zombis<small>Supervivencia</small></span>
+            </button>
+            <button type="button" data-mode="coop" aria-controls="panel-coop" style="--accent:#72e3ce">
+              <svg aria-hidden="true" viewBox="0 0 32 32"><path d="M13 14a5 5 0 1 0-1 0ZM2 27v-3q1-7 10-7t10 7v3ZM21 5q8 4 0 9M24 18q6 2 6 9h-4"/></svg>
+              <span>Cooperativo<small>Por hordas</small></span>
+            </button>
+            <button type="button" data-mode="duel" aria-controls="panel-duel" style="--accent:#ffca75">
+              <svg aria-hidden="true" viewBox="0 0 32 32"><path d="M4 3l6 2 15 16-4 4L5 10ZM17 27l10-10M23 23l6 6M21 11l6-6 2-2-2 7-4 4M5 17l10 10M11 21l-8 8"/></svg>
+              <span>Duelo<small>1 contra 1</small></span>
+            </button>
+            <button type="button" data-mode="camera" aria-controls="panel-camera" style="--accent:#9eceff">
+              <svg aria-hidden="true" viewBox="0 0 32 32"><path d="M3 9h7l2-4h8l2 4h7v17H3ZM22 17a6 6 0 1 1-12 0 6 6 0 1 1 12 0Z"/></svg>
+              <span>Realidad aumentada<small>Juega usando la cámara</small></span>
+            </button>
+            <button type="button" id="lobby-controls-btn" aria-label="Ajustes de controles" style="--accent:#ccbcff">
+              <svg aria-hidden="true" viewBox="0 0 32 32"><path d="M4 8h7m6 0h11M4 16h14m6 0h4M4 24h4m6 0h14M11 5h6v6h-6ZM18 13h6v6h-6ZM8 21h6v6H8Z"/></svg>
+              <span>Ajustes<small>Controles</small></span>
+            </button>
+          </nav>
+        </div>
+      <div class="gamepad-badge">
+        <svg aria-hidden="true" viewBox="0 0 32 24" width="32" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <path d="M10 4h12c4 0 5 3 6 7l1.5 6.5c.8 4-3 5.4-5.5 2.6L20.5 16h-9L8 20.1c-2.5 2.8-6.3 1.4-5.5-2.6L4 11c1-4 2-7 6-7Z"/>
+          <path d="M8 10h5m-2.5-2.5v5"/>
+          <circle cx="21" cy="11.5" r="1.3" fill="currentColor" stroke="none"/>
+          <circle cx="24" cy="8.5" r="1.3" fill="currentColor" stroke="none"/>
+        </svg>
+        <div>
+          <strong>Compatible con mandos</strong>
+          <p class="gamepad-guide" role="status">Pulsa un botón del mando para detectarlo</p>
+        </div>
+      </div>
+      </div>
+      <div class="virtual-lobby" id="mode-settings" hidden>
+        <button id="modes-back" type="button">‹ Modos de juego</button>
+        <section id="panel-solo" class="mode" hidden>
+          <h2>Hordas · Un jugador</h2>
+          <div class="actions">
+          <label class="map-picker">MISIÓN INICIAL
+            <select id="solo-mission-select" aria-label="Selecciona la misión inicial">
+              <option value="random">Hordas · misiones aleatorias</option>
+              <option value="rescue">Rescatar rehenes</option>
+              <option value="recover">Recuperar maletín</option>
+              <option value="cylinder">Desactivar cilindro</option>
+              <option value="vehicle">Desactivar vehículo</option>
+            </select>
+          </label>
+          <label class="map-picker">SELECCIONAR MAPA
+            <select id="solo-map-select" aria-label="Selecciona un mapa">
+              <option value="random" selected>Mapa aleatorio · sin repetir</option>
+              <option value="default">Mapa original · Ciudad de combate</option>
+              <option value="blackout">Apagón · Distrito industrial</option>
+              <option value="tambo">El Tambo, Nariño · Parque y estadio</option>
+              <option value="cartagena">Cartagena · Murallas y bahía</option>
+              <option value="medellin">Medellín · Plaza y centro urbano</option>
+              <option value="bogota">Bogotá · Centro histórico</option>
+              <option value="peaje">Carretera andina · Peaje</option>
+              <option value="ipiales">Ipiales · Gran Plaza y Las Lajas</option>
+              <option value="cocha">Laguna de La Cocha · Nariño</option>
+              <option value="mocoa">La Hormiga, Putumayo · Valle del Guamuez</option>
+              <option value="cocal">Puerto Asís, Putumayo · Zona coquera</option>
+              <option value="cafe">La Unión, Nariño · Finca cafetera</option>
+              <option value="aponte">Aponte, Nariño · Atun Puncha del pueblo Inga</option>
+            </select>
+          </label>
+          <label class="map-picker">VIDA INICIAL · <output id="solo-health-value">200</output>
+            <input id="solo-health-range" type="range" min="20" max="500" step="10" value="200" aria-label="Vida inicial del jugador">
+          </label>
+          <div class="round-switches">
+            <label class="infinite-toggle">Vida infinita <input id="solo-infinite" type="checkbox" role="switch"></label>
+            <label class="infinite-toggle">Munición infinita <input id="solo-ammo" type="checkbox" role="switch"></label>
+          </div>
+          <button id="town-btn" class="primary solo-action">Jugar mapa seleccionado</button>
+        </div>
+        </section>
+        <section id="panel-zombie" class="mode zombie-mode" hidden>
+          <h2>Zombis · Supervivencia</h2>
+          <div class="actions">
+            <div class="round-switches">
+            <label class="infinite-toggle">Vida infinita <input id="zombie-infinite" type="checkbox" role="switch" aria-describedby="zombie-infinite-help"></label>
+            <label class="infinite-toggle">Munición infinita <input id="zombie-ammo" type="checkbox" role="switch" aria-describedby="zombie-infinite-help"></label>
+            <small id="zombie-infinite-help">En cooperativo, el anfitrión decide para ambos.</small>
+          </div>
+          <button id="zombie-btn" class="primary solo-action">Jugar solo</button>
+            <button id="zombie-host-btn" class="primary">Crear sala</button>
+            <button id="zombie-join-btn">Unirse</button>
+          </div>
+        </section>
+        <section id="panel-coop" class="mode" hidden>
+          <h2>Cooperativo por hordas</h2>
+        <div class="actions">
+          <div class="round-switches">
+            <label class="infinite-toggle">Vida infinita <input id="coop-infinite" type="checkbox" role="switch" aria-describedby="coop-infinite-help"></label>
+            <label class="infinite-toggle">Munición infinita <input id="coop-ammo" type="checkbox" role="switch" aria-describedby="coop-infinite-help"></label>
+            <small id="coop-infinite-help">En cooperativo, el anfitrión decide para ambos.</small>
+          </div>
+          <button id="coop-host-btn" class="primary">Crear sala coop</button>
+          <button id="coop-join-btn">Unirse a la sala</button>
+        </div>
+        </section>
+        <section id="panel-duel" class="mode" hidden>
+          <h2>Duelo 1 contra 1</h2>
+        <div class="actions">
+          <button id="virtual-host-btn" class="primary">Crear duelo</button>
+          <button id="virtual-join-btn">Unirse por QR</button>
+        </div>
+        </section>
+        <section id="panel-camera" class="mode" hidden>
+          <h2>Jugar con cámara</h2>
+        <div class="actions">
+          <button id="host-btn" class="primary">Crear sala</button>
+          <button id="join-btn">Unirse</button>
+        </div>
+      <details class="play-guide">
+        <summary>¿Cómo jugar con la cámara?</summary>
+        <ol>
+          <li>Conecta los teléfonos a la misma red Wi-Fi. También puedes usar el punto de acceso Wi-Fi de un dispositivo.</li>
+          <li>Uno pulsa <b>Crear sala</b> y muestra su código QR.</li>
+          <li>El otro pulsa <b>Unirse</b> y escanea ese código.</li>
+          <li>El primero escanea el QR de respuesta del otro teléfono.</li>
+          <li>El anfitrión pulsa <b>Iniciar partida</b>. Ambos esperan a que la cámara y el detector estén listos, para esto deben apuntar al otro jugador</li>
+          <li>Apunta al otro jugador con la cámara y toca el botón de disparo. Pulsa <b>Apuntar</b> para acercar la vista y <b>Recargar</b> para reponer munición.</li>
+        </ol>
+      </details>
+        </section>
+      </div>
+      <p id="secure-warning" class="warning hidden">Abre la app por HTTPS o localhost para usar cámara, sensores y PWA.</p>
+      <p id="startup-error" class="warning hidden" role="alert">No se pudo iniciar el juego. Comprobando actualizaciones… <button id="startup-retry" type="button">Reintentar</button></p>
+      <button type="button" class="primary" data-install hidden>Instalar Colombia Warfare</button>
+      <footer class="legal-footer">
+        <a href="./privacidad.html" target="_blank" rel="noopener">Política de privacidad y avisos legales</a>
+        <p>Hecho por Gómez · 27 de diciembre de 2026<br>Versión 1.1 · © 2026 Todos los derechos reservados.</p>
+      </footer>
+    </section>
+  </main>
+
+  <dialog id="wifi-dialog" aria-labelledby="wifi-title" aria-describedby="wifi-help wifi-shared">
+    <h2 id="wifi-title"></h2>
+    <p id="wifi-help"></p>
+    <p id="wifi-shared">Si ambos ya están en la misma red Wi-Fi, pueden continuar.</p>
+    <div>
+      <button type="button" id="wifi-cancel">Cancelar</button>
+      <button type="button" id="wifi-ready" class="primary">Continuar</button>
+    </div>
+  </dialog>
+
+  <section id="connect" class="screen">
+    <div class="panel connect-card">
+      <div id="qr-controls" class="hidden">
+        <div id="qr-box" class="qr-box hidden" role="button" tabindex="0" aria-label="Ampliar código QR a pantalla completa" title="Toca para ampliar"></div>
+        <div class="qr-zoom-actions">
+          <button id="qr-enlarge" type="button">Ampliar</button>
+          <button id="qr-reduce" type="button" disabled>Alejar</button>
+        </div>
+      </div>
+      <div id="connection-options">
+        <button class="back" id="back-btn" aria-label="Volver">←</button>
+        <p class="eyebrow" id="connect-role">CONEXIÓN P2P</p>
+        <h2 id="connect-title">Código de sala</h2>
+        <p id="connect-help" class="help"></p>
+        <p id="network-mode-label" class="network-mode-label">Red Wi-Fi local</p>
+        <button id="scan-btn" class="scan-btn hidden">Escanear QR</button>
+        <div id="room-panel" class="room-panel hidden">
+          <div class="room-head"><strong>JUGADORES EN SALA</strong><span id="room-count">1</span></div>
+          <div id="room-users" class="room-users"></div>
+          <p class="room-instruction">Partida de dos jugadores. Cuando tu amigo esté conectado, pulsa iniciar.</p>
+          <label id="health-setting" class="health-setting">VIDA INICIAL <output id="health-value">100</output><input id="health-range" type="range" min="20" max="500" step="10" value="100"></label>
+          <button id="start-btn" class="primary" disabled>Iniciar partida</button>
+        </div>
+        <div id="waiting-panel" class="waiting-panel hidden">
+          <div class="waiting-pulse"><i></i><i></i><i></i></div>
+          <strong>YA ESTÁS EN LA SALA</strong>
+          <p>Espera a que el anfitrión inicie la partida. Puedes usar cualquier ropa.</p>
+        </div>
+        <div class="status-line"><i></i><span id="p2p-status">Preparando canal…</span></div>
+        <button id="retry-network" class="hidden" type="button">Volver y reintentar conexión</button>
+      </div>
+    </div>
+  </section>
+
+  <dialog id="qr-dialog" aria-label="Código QR ampliado"></dialog>
+
+  <section id="duel-picker" class="screen" aria-labelledby="fighter-title">
+    <div class="fighter-card">
+      <h2 id="fighter-title">Elige tu grupo</h2>
+      <div id="duel-characters" role="group" aria-label="Grupo para el duelo"></div>
+      <p id="fighter-status" role="status"></p>
+      <div class="actions">
+        <button id="fighter-back">Volver a la sala</button>
+        <button id="fighter-ready" class="primary">Confirmar</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="loading" class="screen" aria-label="Preparando partida">
+    <div class="panel loading-card">
+      <div class="detector-animation" aria-hidden="true"><i></i><span></span><b></b></div>
+      <h2>Preparando partida</h2>
+      <p id="loading-status" role="status" aria-live="polite">Cargando detector de personas…</p>
+      <p>La partida comienza cuando ambos estén listos.</p>
+    </div>
+  </section>
+  <section id="game" class="screen" aria-label="Partida">
+    <canvas id="solo-map" aria-label="Mapa de combate 3D"></canvas>
+    <output id="fps-meter" class="hidden" aria-label="Fotogramas por segundo">-- FPS</output>
+    <div id="move-stick" role="application" aria-label="Control de movimiento"><i></i></div>
+    <button id="jump-btn" class="parkour-control">SALTAR</button>
+    <button id="crouch-btn" class="parkour-control" aria-pressed="false">AGACHAR</button>
+    <button id="melee-btn" class="parkour-control hidden" type="button" aria-label="Golpear con el arma">GOLPE · V</button>
+    <button id="flashlight-btn" class="parkour-control" type="button" aria-label="Linterna" aria-pressed="false">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6 7h12v3l-3 4v8H9v-8l-3-4zM6 10h12M12 16v1"/>
+        <path class="beam" d="M12 4V1M7 4 5 2M17 4l2-2"/>
+      </svg>
+    </button>
+    <button id="grenade-btn" class="parkour-control hidden" type="button" aria-label="Lanzar granada">GRANADA <span id="grenade-count">0/3</span></button>
+    <div id="vision-debug" aria-hidden="true"></div>
+    <div id="weapon-view" aria-hidden="true"><img id="weapon-image" alt=""></div>
+    <canvas id="weapon-3d" aria-hidden="true"></canvas>
+    <div id="power-aura" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div id="optic-fallback" aria-hidden="true"><i></i></div>
+    <button id="vision-debug-toggle" aria-pressed="false">Diagnóstico</button>
+    <div id="vision-status" class="hidden" role="status"></div>
+    <div class="top-hud">
+      <div class="health-display"><small>VIDA</small><div id="health" class="health-meter" role="progressbar" aria-label="Vida" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i></i></div></div>
+      <div id="shield-status" class="hidden" hidden><small>ESCUDO</small><strong id="shield-time"></strong></div>
+      <div id="life-counter" class="hidden"><small>VIDAS</small><strong id="life-count">♥ ♥</strong></div>
+      <div class="score"><small id="score-label">RONDAS</small><strong id="score">0</strong></div>
+      <div id="enemy-counter" class="enemy-counter hidden"><small id="enemy-label">ENEMIGOS</small><strong id="enemy-count">0</strong></div>
+      <button id="pause-btn" type="button" aria-label="Pausar partida">Ⅱ PAUSA</button>
+    </div>
+    <div id="players" class="players"></div>
+    <div id="mission-hud" class="hidden" role="status"></div>
+    <div id="mission-progress" class="hidden" role="progressbar" aria-label="Progreso de la misión" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+    <button id="mission-action" class="hidden" type="button">MANTÉN PULSADO</button>
+    <canvas id="radar" width="216" height="216" role="img" aria-label="Radar"></canvas>
+    <div id="crosshair" class="crosshair"><span></span><span></span><span></span><span></span><b></b></div>
+    <div id="hitmarker" class="hitmarker">×</div>
+    <div id="damage-flash" class="damage-flash"></div>
+    <div id="reload-progress" class="reload-progress"><div class="reload-label"><span>RECARGANDO</span><b>///</b></div><div class="reload-track"><i></i></div></div>
+    <div id="weapon-bar" class="weapon-bar"></div>
+    <div class="ammo"><strong id="ammo">12</strong><span>/</span><small id="reserve">48</small></div>
+    <button id="reload-btn" class="reload">RECARGAR</button>
+    <button id="aim-btn" class="aim" aria-label="Apuntar" aria-pressed="false"><span class="aim-icon" aria-hidden="true"></span><span>APUNTAR</span></button>
+    <button id="zoom-btn" class="zoom-control" aria-label="Cambiar ampliación de cámara">2.5×</button>
+    <button id="fire-btn" class="fire" type="button" aria-label="Disparar y girar la vista en modo virtual"><span class="fire-stick-knob" aria-hidden="true"></span></button>
+    <div id="toast" class="toast"></div>
+    <div id="drone-warning" role="alert" class="drone-warning hidden"></div>
+    <div id="pause-panel" class="pause-panel hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="panel pause-card">
+        <div class="settings-sidebar">
+          <h2 id="settings-title">Partida en pausa</h2>
+          <nav aria-label="Secciones de ajustes">
+            <button aria-controls="control-settings" aria-pressed="true">Controles</button>
+            <button aria-controls="shoot-settings" aria-pressed="false">Disparo</button>
+            <button aria-controls="sound-settings" aria-pressed="false">Audio</button>
+            <button aria-controls="graphics-settings" aria-pressed="false">Gráficos</button>
+          </nav>
+          <button id="resume-btn" class="primary">Continuar</button>
+          <button id="pause-exit-btn">Salir al menú</button>
+        </div>
+        <div class="settings-content">
+          <section id="control-settings">
+            <h3>Sensibilidad y controles</h3>
+            <label>Vista <output id="sensitivity-value">100%</output><input id="sensitivity-setting" type="range" min="25" max="200" step="5" value="100"></label>
+            <label>Mira aumentada <output id="scope-sensitivity-value">45%</output><input id="scope-sensitivity-setting" type="range" min="10" max="150" step="5" value="45"></label>
+            <label>Movimiento <output id="move-sensitivity-value">100%</output><input id="move-sensitivity-setting" type="range" min="40" max="160" step="5" value="100"></label>
+            <label id="hud-preview-mode">Modo de controles<select id="hud-preview-select"><option value="virtual">Mapa virtual</option><option value="camera">Juego con cámara</option></select></label>
+            <button id="edit-hud-btn" type="button">Ajustar controles en pantalla</button>
+          </section>
+          <section id="shoot-settings" hidden>
+            <h3>Joystick de disparo</h3>
+            <label>Giro al disparar
+              <select id="fire-look-mode">
+                <option value="drag">Igual que la cámara</option>
+                <option value="stick">Joystick continuo</option>
+              </select>
+            </label>
+            <label class="fire-stick-setting">Sensibilidad del joystick de disparo <output id="fire-sensitivity-value">75%</output><input id="fire-sensitivity-setting" type="range" min="20" max="200" step="5" value="75"></label>
+            <label class="fire-stick-setting">Zona muerta del joystick de disparo <output id="fire-deadzone-value">28%</output><input id="fire-deadzone-setting" type="range" min="10" max="50" step="2" value="28"></label>
+            <p id="drag-hint">Al arrastrar el botón de disparo, la vista gira con la sensibilidad de la cámara.</p>
+          </section>
+          <section id="sound-settings" hidden>
+            <h3>Sonido</h3>
+            <label>Efectos de sonido <output id="volume-value">100%</output><input id="volume-setting" type="range" min="0" max="100" value="100"></label>
+            <label>Música <output id="music-value">100%</output><input id="music-setting" type="range" min="0" max="100" value="100"></label>
+          </section>
+          <section id="graphics-settings" hidden>
+            <h3>Gráficos del mapa 3D</h3>
+            <div class="quality-options" role="group" aria-label="Calidad gráfica">
+              <button type="button" data-quality="low">Bajo<small>30 FPS</small></button>
+              <button type="button" data-quality="medium">Medio<small>30 FPS</small></button>
+              <button type="button" data-quality="high">Alto<small>60 FPS</small></button>
+            </div>
+            <p id="quality-description" aria-live="polite"></p>
+            <button id="fps-toggle" type="button" aria-pressed="false">Mostrar FPS</button>
+          </section>
+        </div>
+      </div>
+    </div>
+    <div id="hud-editor" class="hidden" role="dialog" aria-modal="true" aria-label="Editor de controles">
+      <div id="hud-handles"></div>
+      <div class="hud-toolbar">
+        <div class="hud-toolbar-row"><strong>EDITAR CONTROLES</strong><button id="hud-toolbar-side" type="button" aria-label="Mover panel de ajustes">↕</button><button id="hud-cancel" type="button">Cancelar</button><button id="hud-save" type="button" class="primary">Guardar</button></div>
+        <div class="hud-toolbar-row"><select id="hud-element" aria-label="Elemento de pantalla"></select><label><input id="hud-visible" type="checkbox" checked> Visible</label><button id="hud-reset-item" type="button">Restaurar elemento</button><button id="hud-reset" type="button">Restaurar todo</button></div>
+        <div class="hud-toolbar-row hud-sliders"><label>Tamaño <output id="hud-size-value">100%</output><input id="hud-size" type="range" min="55" max="165" step="5" value="100"></label><label>Opacidad <output id="hud-opacity-value">100%</output><input id="hud-opacity" type="range" min="20" max="100" step="5" value="100"></label></div>
+        <small>Arrastra los recuadros para moverlos. La mira permanece centrada.</small>
+      </div>
+    </div>
+    <div id="game-over" class="game-over hidden">
+      <div class="result-card">
+        <p class="eyebrow">RONDA TERMINADA</p>
+        <div class="trophy">◇</div>
+        <h2 id="winner-name">GANADOR</h2>
+        <p id="winner-message">Ha dominado la zona</p>
+        <div id="duel-tally" class="duel-tally hidden"></div>
+        <div id="host-result-actions" class="result-actions">
+          <button id="room-return-btn">Configurar sala</button>
+          <button id="rematch-btn" class="primary">Siguiente ronda</button>
+        </div>
+        <p id="guest-result-wait" class="hidden">Esperando la decisión del anfitrión…</p>
+        <button id="duel-result-exit" type="button">Volver al menú</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="scanner" class="scanner" aria-label="Escáner QR">
+    <video id="scanner-video" autoplay muted playsinline webkit-playsinline></video>
+    <div class="scan-shade"><div class="scan-frame"><i></i></div><strong id="scanner-title">Apunta al QR del otro teléfono</strong><span>Buscando código…</span></div>
+    <button id="close-scanner" class="back scan-close">×</button>
+  </section>
+
+  <script>
+    // Este arranque es independiente del módulo principal. Incluso si una
+    // versión guardada contiene un error, puede descargar la corrección.
+    window.ghostlineBooted=false;
+    (function(){
+      var error=document.getElementById('startup-error');
+      var recovering=false;
+      function recover(){
+        if(window.ghostlineBooted)return;
+        error.classList.remove('hidden');
+        if(recovering||window.ReactNativeWebView||location.pathname.startsWith('/ghostline-app/')||!('serviceWorker' in navigator)||!window.isSecureContext)return;
+        recovering=true;
+        navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(function(registration){
+          return registration.update().then(function(){
+            if(registration.waiting)registration.waiting.postMessage({type:'GHOSTLINE_ACTIVATE_WAITING'});
+            else if(registration.installing)registration.installing.addEventListener('statechange',function(){
+              if(registration.waiting)registration.waiting.postMessage({type:'GHOSTLINE_ACTIVATE_WAITING'});
+            });
+            else if(navigator.serviceWorker.controller)navigator.serviceWorker.controller.postMessage({type:'GHOSTLINE_CHECK_UPDATE'});
+          });
+        }).catch(function(){recovering=false});
+      }
+      setTimeout(recover,15000);
+      window.addEventListener('error',recover);
+      if('serviceWorker' in navigator){
+        navigator.serviceWorker.addEventListener('controllerchange',function(){
+          if(recovering&&!window.ghostlineBooted)location.reload();
+        });
+        navigator.serviceWorker.addEventListener('message',function(event){
+          if(!window.ghostlineBooted&&recovering&&event.data&&event.data.type==='GHOSTLINE_RESERVE_MENU'&&event.ports[0])event.ports[0].postMessage(true);
+          if(recovering&&!window.ghostlineBooted&&event.data&&event.data.type==='GHOSTLINE_UPDATE_READY')location.reload();
+        });
+      }
+      document.getElementById('startup-retry').onclick=function(){
+        recovering=false;recover();location.reload();
+      };
+      window.addEventListener('load',function(){if(!window.ghostlineBooted)recover()});
+    })();
+  </script>
+  <script>
+    (()=>{
+      const buttons=document.querySelectorAll('[data-install]');
+      let pending;
+      function clearInstall(){
+        pending=null;
+        buttons.forEach(button=>button.hidden=true);
+      }
+      window.addEventListener('beforeinstallprompt',event=>{
+        event.preventDefault();
+        pending=event;
+        buttons.forEach(button=>button.hidden=false);
+      });
+      window.addEventListener('appinstalled',clearInstall);
+      buttons.forEach(button=>button.onclick=async()=>{
+        if(!pending)return;
+        const request=pending;
+        clearInstall();
+        try{await request.prompt()}catch{alert('Abre el menú del navegador y elige Añadir a pantalla de inicio.')}
+      });
+    })();
+  </script>
+  <script async src="vendor/jsQR.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
