@@ -1,5 +1,5 @@
 // Cambia GAME_VERSION al publicar una versión nueva.
-const GAME_VERSION='1.1.25';
+const GAME_VERSION='1.1.29';
 const ASSETS=[
   './','./index.html','./privacidad.html','./styles.css','./qr.css','./icons/campamento.png','./icons/tablas.webp','./icons/bosque.webp','./icons/pasto.webp','./icons/arbusto.webp','./icons/selva.webp','./icons/tierra.webp','./manifest.json',
   './js/app.js','./js/duel-characters.js','./js/auth.js','./js/network.js','./js/camera.js','./js/vision.js',
