@@ -1,4 +1,4 @@
-import {graphics,mobileRuntime} from './performance.js';
+import {cameraWidth} from './performance.js';
 
 let permissionSequence=0;
 
@@ -55,7 +55,7 @@ export class Camera{
     if(generation!==this.generation)throw new Error('Carga de cámara cancelada');
     const native=Boolean(window.ReactNativeWebView);
     // Keep 30 fps for aiming. Reserve extra spatial detail for higher settings.
-    const width=mobileRuntime?(graphics.cameraWidth):1920;
+    const width=cameraWidth();
     const settings={width:{ideal:width},height:{ideal:width*9/16},frameRate:{ideal:30,max:30}};
     const options=[{...settings,facingMode:{ideal:'environment'}},{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480}},true];
     let lastError;

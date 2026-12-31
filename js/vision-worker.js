@@ -1,5 +1,17 @@
 let segmenter,personDetector,shotgunCoverage,evaluatePersonMask;
 let processingSize=640;
+let speed='normal',averageMs=0,samples=0;
+
+// Medir una sola pasada para que los intentos extra no alteren la clasificación.
+function measurePass(ms){
+  if(ms<=0||!Number.isFinite(ms))return;
+  ms=Math.min(ms,300);
+  averageMs=samples?averageMs*.75+ms*.25:ms;
+  if(++samples<3)return;
+  if(averageMs>75)speed='slow';
+  else if(averageMs<24)speed='fast';
+  else if((speed==='fast'&&averageMs>34)||(speed==='slow'&&averageMs<55))speed='normal';
+}
 const frame=new OffscreenCanvas(320,240);
 const context=frame.getContext('2d');
 
@@ -57,14 +69,33 @@ function personCrop(bitmap,base,zone){
 }
 
 function detect(bitmap,visible,zone,shot,burst){
-  processingSize=shot?640:480;
+  const slow=speed==='slow',fast=speed==='fast';
+  processingSize=slow?384:shot?640:480;
   const started=performance.now();
   const base=zone?centeredCrop(1,1):visible;
-  // En ráfaga la captura ya viene recortada. La máscara conserva coordenadas de cámara.
-  if(burst)return analyze(bitmap,visible,centeredCrop(1,1));
-  const primary=analyze(bitmap,base);
   const valid=result=>zone?shotgunCoverage(result.mask,zone)>0:result.hit;
+  // En ráfaga el fotograma ya está recortado. Mantener coordenadas de cámara.
+  if(burst){
+    const primary=analyze(bitmap,visible,centeredCrop(1,1));
+    const elapsed=performance.now()-started;
+    measurePass(elapsed);
+    if(primary.hit||!fast||elapsed>30||bitmap.width<256||bitmap.height<160)return primary;
+    const detail=analyze(bitmap,centeredCrop(visible.width*.5,visible.height*.5),centeredCrop(.5,.5));
+    return detail.hit&&detail.areaFraction>=.0015?detail:primary;
+  }
+  // En equipos lentos probar primero el centro. Si falla, recuperar la vista general.
+  const focus=centeredCrop(
+    Math.min(base.width,Math.max(.26,128/bitmap.width,(zone?.radiusX||0)*2.4)),
+    Math.min(base.height,Math.max(.26,96/bitmap.height,(zone?.radiusY||0)*2.4))
+  );
+  const focused=slow&&shot&&focus.width<base.width*.9&&focus.height<base.height*.9;
+  const primary=analyze(bitmap,focused?focus:base);
+  measurePass(performance.now()-started);
   if(valid(primary))return primary;
+  if(focused){
+    if(performance.now()-started<500)return analyze(bitmap,base);
+    return primary;
+  }
   let best=primary;
 
   // Analyze a smaller native-resolution region around the crosshair when the
@@ -83,6 +114,14 @@ function detect(bitmap,visible,zone,shot,burst){
     if(farWidth<width*.9&&farHeight<height*.9){
       const far=analyze(bitmap,centeredCrop(farWidth,farHeight));
       if(far.areaFraction>=.0015&&valid(far))return far;
+    }
+  }
+  if(fast&&shot&&performance.now()-started<140){
+    const w=Math.max(.14,(zone?.radiusX||0)*2.4,112/bitmap.width);
+    const h=Math.max(.14,(zone?.radiusY||0)*2.4,88/bitmap.height);
+    if(w<width*.8&&h<height*.8){
+      const tiny=analyze(bitmap,centeredCrop(w,h));
+      if(tiny.areaFraction>=.0015&&valid(tiny))return tiny;
     }
   }
   // The existing person detector provides a better crop for distant or
@@ -125,7 +164,7 @@ self.onmessage=async ({data})=>{
     const {bitmap,generation,capturedAt,shotId,crop,zone}=data;
     try{
       const result=detect(bitmap,crop||centeredCrop(1,1),zone,Boolean(shotId),data.burst);
-      self.postMessage({type:'result',...result,generation,capturedAt,shotId},[result.mask.pixels.buffer]);
+      self.postMessage({type:'result',...result,speed,generation,capturedAt,shotId},[result.mask.pixels.buffer]);
     }catch(e){self.postMessage({type:'error',message:e.message,shotId})}
     finally{bitmap.close()}
   }

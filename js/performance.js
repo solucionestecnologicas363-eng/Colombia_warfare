@@ -7,6 +7,12 @@ const profiles={
 };
 const defaultLevel=mobileRuntime?'low':'high';
 export let graphics=profiles[defaultLevel];
+// La calidad del mapa y la resolución de captura son independientes.
+export function cameraWidth(){
+  if(!mobileRuntime)return 1920;
+  const {hardwareConcurrency:cores,deviceMemory:memory}=globalThis.navigator||{};
+  return cores>=8&&(!memory||memory>=4)?1280:graphics.cameraWidth;
+}
 export function useReflections(){return !mobileRuntime||graphics!==profiles.low}
 export function setGraphicsLevel(level){
   const key=typeof level==='string'&&Object.hasOwn(profiles,level)?level:defaultLevel;

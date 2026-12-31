@@ -1,18 +1,19 @@
-import {graphics,mobileRuntime} from './performance.js';
+import {cameraWidth,mobileRuntime} from './performance.js';
 import {shotgunCoverage,visibleCameraCrop} from './shot-zone.js';
 
 let worker=null,loading=null,ready=false,busy=false,latest=null,capturedAt=0,generation=0,nextRun=0;
 const shots=new Map();
 let shotSequence=0,burstScale=0,lastBurst=0,lastBurstResult=0;
-const burstScales=[.42,.22,1];
+const burstScales=[.42,.18,1];
+let detectorSpeed='normal';
 
 // Recortar antes de reducir conserva el detalle del centro sin ampliar el búfer.
 function burstCrop(video,visible,now){
   if(now-lastBurst>500)burstScale=0;
   lastBurst=now;
-  const factor=burstScales[burstScale];
-  const width=Math.min(visible.width,Math.max(factor,160/video.videoWidth));
-  const height=Math.min(visible.height,Math.max(factor,128/video.videoHeight));
+  const factor=burstScale===0&&detectorSpeed==='slow' ? .29 : burstScales[burstScale];
+  const width=Math.min(visible.width,Math.max(factor,128/video.videoWidth));
+  const height=Math.min(visible.height,Math.max(factor,96/video.videoHeight));
   return {x:(1-width)/2,y:(1-height)/2,width,height};
 }
 const shotFrame=document.createElement('canvas');
@@ -43,6 +44,7 @@ export function loadVision(){
           else{busy=false;latest=null;nextRun=performance.now()+250}
         }
         if(data.type==='result'){
+          if(data.speed&&data.generation===generation)detectorSpeed=data.speed;
           if(data.shotId){
             const shot=shots.get(data.shotId);
             if(shot){
@@ -53,7 +55,7 @@ export function loadVision(){
               }
               finishShot(data.shotId,data.generation===generation?targetFromMask(data,shot.players,shot.zone):null);
             }
-          }else{busy=false;nextRun=performance.now()+50}
+          }else{busy=false;nextRun=performance.now()+(detectorSpeed==='slow'?150:50)}
           if(data.generation===generation&&data.capturedAt>=capturedAt){latest=data;capturedAt=data.capturedAt}
         }
       };
@@ -129,7 +131,9 @@ export function findTarget(video,players,zone=null,burst=false){
     const crop=burst?burstCrop(video,visible,now):visible;
     shots.set(id,{resolve,players,zone,burst,scale:burstScale,timer:setTimeout(()=>finishShot(id,null),1500)});
     let capture;
-    try{capture=snapshot(video,shotFrame,shotContext,burst?480:mobileRuntime?graphics.cameraWidth:Infinity,burst?crop:null)}
+    const burstLimit=detectorSpeed==='fast'?640:detectorSpeed==='slow'?384:480;
+    const limit=burst?burstLimit:mobileRuntime?cameraWidth():Infinity;
+    try{capture=snapshot(video,shotFrame,shotContext,limit,burst?crop:null)}
     catch{finishShot(id,null);return}
     capture.then(bitmap=>{
       if(!shots.has(id)||generation!==frameGeneration||!worker){bitmap.close();return}
